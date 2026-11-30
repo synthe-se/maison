@@ -253,6 +253,10 @@ impl NabaztagManager {
     pub async fn follow_tempo(&self, tempo: &TempoService) {
         let mut answers = tempo.subscribe();
         let mut pushed: Option<TempoColors> = None;
+        // A deadline, not a sleep begun again at each turn: Tempo's answer changes with
+        // every ask of the sources (`last_updated`), every 15 minutes while tomorrow is
+        // not published, and a sleep begun again each time would never end.
+        let mut safety_net = tokio::time::Instant::now() + TEMPO_SAFETY_NET;
         loop {
             let config = self.config().await;
             if config.tempo_enabled && config.host.is_some() {
@@ -278,7 +282,10 @@ impl NabaztagManager {
                     }
                 }
                 _ = tokio::time::sleep(new_day) => {}
-                _ = tokio::time::sleep(TEMPO_SAFETY_NET) => pushed = None,
+                () = tokio::time::sleep_until(safety_net) => {
+                    pushed = None;
+                    safety_net = tokio::time::Instant::now() + TEMPO_SAFETY_NET;
+                }
             }
         }
     }
