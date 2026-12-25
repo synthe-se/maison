@@ -54,6 +54,8 @@ internal object Measure {
 	const val FOCUS_MS = 150
 	const val PAGE_MS = 280
 	const val SHEET_MS = 220
+	/** After the OK that opened the options is let go: how long another OK is still that hold, not a choice. */
+	const val HOLD_GAP_MS = 300L
 	/** At rest: how long without a key, how slowly the rest goes, how far the time rises and floats. */
 	const val REST_AFTER_MS = 180_000L
 	const val REST_FADE_MS = 1_600

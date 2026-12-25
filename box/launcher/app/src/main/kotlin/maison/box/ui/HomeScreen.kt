@@ -4,12 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,7 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,9 +43,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +66,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -83,6 +85,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import maison.box.BoxApp
 import maison.box.HomeState
@@ -108,9 +111,14 @@ private const val SCRIM_LEFT_END = 0.86f
 private const val SCRIM_BOTTOM_HOLD = 0.34f
 private const val SCRIM_BOTTOM_END = 0.78f
 private const val PAGE_RISE = 24
+/** A moving pointer keeps the home awake, counted once a second at most: no recomposition per move. */
+private const val POINTER_TICK_MS = 1_000L
 internal const val PLUS_TAG = "plus"
 
 private enum class Page { HOME, APPS }
+
+/** What is left of the OK that opened the options: still held, or just let go (some remotes go on a while). */
+private enum class Hold { NONE, HELD, SETTLING }
 
 /** What leaves the screen: the system's, Activity's to do. */
 internal class HomeActions(
@@ -139,7 +147,17 @@ internal fun HomeScreen(state: HomeState, actions: HomeActions) {
 	var hinted by remember { mutableStateOf(true) }
 	var resting by remember { mutableStateOf(false) }
 	var wakingKey by remember { mutableStateOf(false) }
+	// The OK held for the options only opens them: the rest of the hold (its repeats, its release, the whole
+	// presses some remotes make of a held key) would be a click on the first option, which has the focus by then.
+	var hold by remember { mutableStateOf(Hold.NONE) }
+	var okDown by remember { mutableStateOf(false) }
+	var okAt by remember { mutableLongStateOf(0L) }
 	var lastKey by remember { mutableLongStateOf(0L) }
+	// the mouse in hand, not the remote: the hints say so
+	var pointing by remember { mutableStateOf(false) }
+	var pointerAt by remember { mutableLongStateOf(Long.MIN_VALUE / 2) }
+	var swallowing by remember { mutableStateOf(false) }
+	var wokeAt by remember { mutableLongStateOf(Long.MIN_VALUE / 2) }
 	val homeTab = remember { FocusRequester() }
 	val appsTab = remember { FocusRequester() }
 	val tab = if (page == Page.HOME) homeTab else appsTab
@@ -160,7 +178,7 @@ internal fun HomeScreen(state: HomeState, actions: HomeActions) {
 	val chrome by animateFloatAsState(if (resting) 0f else 1f, tween(Measure.REST_FADE_MS), label = "chrome")
 
 	// Back undoes what is open; on the home itself it does nothing: there is nowhere to go.
-	BackHandler {
+	val back by rememberUpdatedState {
 		when {
 			sheet != null -> {
 				wish = Wish(sheet?.packageName)
@@ -170,6 +188,7 @@ internal fun HomeScreen(state: HomeState, actions: HomeActions) {
 			page == Page.APPS -> homeTab.requestFocus()
 		}
 	}
+	BackHandler { back() }
 
 	Box(
 		Modifier
@@ -179,6 +198,7 @@ internal fun HomeScreen(state: HomeState, actions: HomeActions) {
 				// the key that wakes only wakes, down and up: nothing opens behind the time
 				val down = event.type == KeyEventType.KeyDown
 				if (down) lastKey++
+				if (down && pointing) pointing = false
 				val swallowed = resting || wakingKey
 				if (down && resting) {
 					resting = false
@@ -186,8 +206,47 @@ internal fun HomeScreen(state: HomeState, actions: HomeActions) {
 				} else if (!down) {
 					wakingKey = false
 				}
-				swallowed
-			},
+				val ok = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+				val at = event.nativeKeyEvent.eventTime
+				if (ok) okDown = down
+				val held = when {
+					!ok -> {
+						if (down) hold = Hold.NONE
+						false
+					}
+					hold == Hold.HELD -> {
+						if (!down) hold = Hold.SETTLING
+						true
+					}
+					hold == Hold.SETTLING && at - okAt < Measure.HOLD_GAP_MS -> true
+					else -> {
+						hold = Hold.NONE
+						false
+					}
+				}
+				if (ok) okAt = at
+				swallowed || held
+			}
+			// the pointer: it wakes as a key does; nothing opens while the home comes back from rest
+			.everyPointer { event ->
+				val press = event.type == PointerEventType.Press
+				val at = event.changes.firstOrNull()?.uptimeMillis ?: 0L
+				if (press || at - pointerAt > POINTER_TICK_MS) {
+					pointerAt = at
+					lastKey++
+				}
+				if (press && !pointing) pointing = true
+				if (resting) {
+					resting = false
+					wokeAt = at
+				}
+				if (press && at - wokeAt < Measure.REST_FADE_MS) swallowing = true
+				if (swallowing) {
+					event.changes.forEach { it.consume() }
+					if (event.type == PointerEventType.Release) swallowing = false
+				}
+			}
+			.rightClickLeft { back() },
 	) {
 		Backdrop(state, page, chrome)
 		// Rows and grids run edge to edge, their content padded to the margin: inside the margin
@@ -206,28 +265,46 @@ internal fun HomeScreen(state: HomeState, actions: HomeActions) {
 				},
 				label = "page",
 			) { shown ->
-				val tile: @Composable (BoxApp, Modifier) -> Unit = { app, modifier ->
+				val tile: @Composable (BoxApp, FocusRequester, Modifier) -> Unit = { app, up, modifier ->
 					Tile(
 						app = app,
 						wish = wish,
 						isMoving = moving == app.packageName,
-						up = tab,
+						up = up,
 						modifier = modifier,
 						onFocus = { hinted = true },
 						onOpen = {
-							if (moving != null) moving = null else actions.open(app)
+							val from = moving
+							if (from == null) {
+								actions.open(app)
+							} else {
+								// OK on the moving one puts it down; a click on another puts it there
+								val to = state.favorites.indexOf(app.packageName)
+								if (from != app.packageName && to >= 0) actions.favor(state.favorites.moved(from, to - state.favorites.indexOf(from)))
+								moving = null
+							}
 						},
-						onOptions = { if (moving == null) sheet = app },
+						// moving, the long OK or a right click puts it down where it is
+						onOptions = {
+							if (moving == null) {
+								sheet = app
+								if (okDown) hold = Hold.HELD
+							} else {
+								moving = null
+							}
+						},
 						onMove = { by -> actions.favor(state.favorites.moved(app.packageName, by)) },
 					)
 				}
 				when (shown) {
 					Page.HOME -> HomePage(state, wish, tab, resting, chrome, tile, onPlus = { appsTab.requestFocus() }, onPlusFocus = { hinted = false })
-					Page.APPS -> AppsPage(state.apps, tile)
+					Page.APPS -> AppsPage(state.apps, tab, tile)
 				}
 			}
-			Foot(hinted, moving != null, state.credit.takeIf { page == Page.HOME }, chrome)
+			Foot(hinted, moving != null, pointing, state.credit.takeIf { page == Page.HOME }, chrome)
 		}
+		// a click beside the options closes them, as Back does; nothing behind takes it
+		if (sheet != null) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { back() } })
 		AnimatedVisibility(
 			visible = sheet != null,
 			modifier = Modifier.align(Alignment.CenterEnd),
@@ -323,7 +400,7 @@ private fun HomePage(
 	up: FocusRequester,
 	resting: Boolean,
 	chrome: Float,
-	tile: @Composable (BoxApp, Modifier) -> Unit,
+	tile: @Composable (BoxApp, FocusRequester, Modifier) -> Unit,
 	onPlus: () -> Unit,
 	onPlusFocus: () -> Unit,
 ) {
@@ -346,13 +423,17 @@ private fun HomePage(
 			verticalAlignment = Alignment.Top,
 			modifier = Modifier.fillMaxWidth().focusRestorer().graphicsLayer { alpha = chrome },
 		) {
-			items(apps, key = { it.packageName }) { app -> tile(app, Modifier.animateItem()) }
+			items(apps, key = { it.packageName }) { app -> tile(app, up, Modifier.animateItem()) }
 			if (state.apps.size > apps.size) item(key = PLUS_TAG) { Plus(up, onPlus, onPlusFocus, Modifier.animateItem()) }
 		}
 	}
 }
 
-/** How far up the time sits: it rises as the rest comes, then floats, slowly, while nobody is there. */
+/**
+ * How far up the time sits: it rises as the rest comes, then floats, slowly, while nobody is there. A pixel at a time:
+ * the box draws the whole screen again for each move, and an animation would have it do so all night, for nothing
+ * anyone can see.
+ */
 @Composable
 private fun restingRise(resting: Boolean): Dp {
 	val rise by animateDpAsState(
@@ -361,13 +442,19 @@ private fun restingRise(resting: Boolean): Dp {
 		label = "rise",
 	)
 	if (!resting) return rise
-	val float by rememberInfiniteTransition(label = "float").animateFloat(
-		1f,
-		-1f,
-		infiniteRepeatable(tween(Measure.REST_FLOAT_MS), RepeatMode.Reverse),
-		label = "float",
-	)
-	return rise + Measure.restFloat * float
+	val reach = with(LocalDensity.current) { Measure.restFloat.roundToPx() }
+	var float by remember { mutableIntStateOf(0) }
+	LaunchedEffect(reach) {
+		if (reach == 0) return@LaunchedEffect
+		delay(Measure.REST_RISE_MS.toLong())
+		var step = -1
+		while (true) {
+			if (abs(float + step) > reach) step = -step
+			float += step
+			delay(Measure.REST_FLOAT_MS / (2L * reach))
+		}
+	}
+	return rise + with(LocalDensity.current) { float.toDp() }
 }
 
 /** The way to Applications: a small soft +, beside the stills, not one of them. */
@@ -395,8 +482,9 @@ private fun Plus(up: FocusRequester, onClick: () -> Unit, onFocus: () -> Unit, m
 	}
 }
 
+/** Every app, in rows: up leaves for the tab from the first row only, and goes up a row from the others. */
 @Composable
-private fun AppsPage(apps: List<BoxApp>, tile: @Composable (BoxApp, Modifier) -> Unit) {
+private fun AppsPage(apps: List<BoxApp>, up: FocusRequester, tile: @Composable (BoxApp, FocusRequester, Modifier) -> Unit) {
 	LazyVerticalGrid(
 		columns = GridCells.Fixed(Measure.COLUMNS),
 		horizontalArrangement = Arrangement.spacedBy(Measure.row),
@@ -404,7 +492,9 @@ private fun AppsPage(apps: List<BoxApp>, tile: @Composable (BoxApp, Modifier) ->
 		contentPadding = PaddingValues(horizontal = Measure.safeX, vertical = Measure.xl),
 		modifier = Modifier.fillMaxSize().focusRestorer(),
 	) {
-		items(apps, key = { it.packageName }) { app -> tile(app, Modifier.animateItem()) }
+		itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
+			tile(app, if (index < Measure.COLUMNS) up else FocusRequester.Default, Modifier.animateItem())
+		}
 	}
 }
 
@@ -455,13 +545,15 @@ private fun Tile(
 					}
 				},
 		) {
+			// a phone app's square icon, whole in the middle: cropped to 16:9 it would lose its top
 			Image(
 				app.picture,
 				app.name,
 				Modifier
 					.fillMaxSize()
-					.border(Measure.hairline, Palette.line, RoundedCornerShape(Measure.radiusCard)),
-				contentScale = ContentScale.Crop,
+					.border(Measure.hairline, Palette.line, RoundedCornerShape(Measure.radiusCard))
+					.padding(if (app.wide) 0.dp else Measure.l),
+				contentScale = if (app.wide) ContentScale.Crop else ContentScale.Fit,
 			)
 		}
 		Text(
@@ -545,25 +637,25 @@ private fun TempoFact(line: Int, color: String) {
 }
 
 @Composable
-private fun Foot(hinted: Boolean, moving: Boolean, credit: String?, chrome: Float) {
+private fun Foot(hinted: Boolean, moving: Boolean, pointing: Boolean, credit: String?, chrome: Float) {
 	Row(
 		Modifier.fillMaxWidth().padding(horizontal = Measure.safeX).padding(top = Measure.xs).heightIn(min = Measure.xl).graphicsLayer { alpha = chrome },
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		when {
-			moving -> Text(stringResource(R.string.hint_move), style = Type.control, color = Palette.ink)
-			hinted -> KeyHint()
+			moving -> Text(stringResource(if (pointing) R.string.hint_move_mouse else R.string.hint_move), style = Type.control, color = Palette.ink)
+			hinted -> KeyHint(pointing)
 		}
 		Spacer(Modifier.weight(1f))
 		credit?.let { Text(it, style = Type.control, color = Palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 	}
 }
 
-/** Iris's key cap and its words: a long OK is found by no one who is not told. */
+/** Iris's key cap and its words: a long OK is found by no one who is not told; nor a right click. */
 @Composable
-private fun KeyHint() {
+private fun KeyHint(pointing: Boolean) {
 	Text(
-		stringResource(R.string.hint_hold),
+		stringResource(if (pointing) R.string.hint_hold_mouse else R.string.hint_hold),
 		style = Type.key,
 		color = Palette.ink,
 		modifier = Modifier

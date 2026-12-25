@@ -5,10 +5,16 @@ our own. Both parts can go back: nothing leaves the system partition.
 
 ## The launcher (`box/launcher`)
 
-Compose for TV, one APK, usable on any Android TV from Android 10. It hardcodes no app: a first home
-takes the apps the person installed, then favorites are chosen on the box (hold OK: add, move,
+Compose for TV, one APK, usable on any Android TV from Android 9. It hardcodes no app: a first home
+takes the apps the person installed (TV apps, and the phone apps they installed: an uncertified box's
+store gives Netflix's and Prime's phone builds; a phone app shows its icon whole), then favorites are chosen on the box (hold OK: add, move,
 remove, app info, uninstall through the system's own confirmation). Tabs Home and Apps, as Google's
 launcher has them; Iris's type, palette and focus.
+
+A mouse does what the remote does, for a TV that has no remote (`ui/Mouse.kt`): the focus follows the
+pointer, a click is OK, a right or held click the long OK, a right click on nothing Back. Moving, a
+click on another favorite puts it there. The pointer wakes the rest; no click opens anything while the
+home fades back.
 
 ```bash
 cd box/launcher

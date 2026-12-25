@@ -17,11 +17,11 @@ android {
 
 	defaultConfig {
 		applicationId = "maison.box"
-		// Any Android TV from 10 on.
-		minSdk = 29
+		// Any Android TV from 9 on (Pie: no-name boxes stop there).
+		minSdk = 28
 		targetSdk = 37
-		versionCode = 1
-		versionName = "0.1.0"
+		versionCode = 4
+		versionName = "0.3.1"
 	}
 
 	// The release key never enters the repo: MAISON_BOX_SIGNING names a properties file

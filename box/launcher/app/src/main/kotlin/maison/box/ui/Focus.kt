@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -34,7 +36,8 @@ private fun Modifier.focusRing(visible: Boolean, shape: Shape) = drawWithContent
 
 /**
  * Iris's one focus treatment on tv-material's clickable Surface: the ring, an optional scale, the
- * focused fill, a long OK when there is one. [content] is told whether it has the focus.
+ * focused fill, a long OK when there is one; the same with a mouse (Mouse.kt). [content] is told
+ * whether it has the focus.
  */
 @Composable
 internal fun FocusSurface(
@@ -50,6 +53,9 @@ internal fun FocusSurface(
 	val source = remember { MutableInteractionSource() }
 	val isFocused by source.collectIsFocusedAsState()
 	val grown by animateFloatAsState(if (isFocused) scale else 1f, tween(Measure.FOCUS_MS), label = "focus")
+	val focus = remember { FocusRequester() }
+	val click = rememberUpdatedState(onClick)
+	val options = rememberUpdatedState(onLongClick)
 	Box(
 		modifier
 			.zIndex(if (isFocused) 1f else 0f)
@@ -57,7 +63,8 @@ internal fun FocusSurface(
 				scaleX = grown
 				scaleY = grown
 			}
-			.focusRing(isFocused, shape),
+			.focusRing(isFocused, shape)
+			.mouse(focus, click, options),
 		contentAlignment = Alignment.Center,
 		propagateMinConstraints = true,
 	) {

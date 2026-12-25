@@ -7,6 +7,8 @@
 	<string name="hint_hold">Hold OK</string>
 	<string name="hint_options">Options</string>
 	<string name="hint_move">Left, right: move. OK: drop</string>
+	<string name="hint_hold_mouse">Right-click</string>
+	<string name="hint_move_mouse">Click where it goes. Right-click: drop</string>
 	<string name="sheet_open">Open</string>
 	<string name="sheet_add">Add to Home</string>
 	<string name="sheet_move">Move</string>
