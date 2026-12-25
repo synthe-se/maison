@@ -20,8 +20,8 @@ android {
 		// Any Android TV from 9 on (Pie: no-name boxes stop there).
 		minSdk = 28
 		targetSdk = 37
-		versionCode = 4
-		versionName = "0.3.1"
+		versionCode = 5
+		versionName = "0.3.2"
 	}
 
 	// The release key never enters the repo: MAISON_BOX_SIGNING names a properties file

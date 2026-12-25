@@ -97,6 +97,17 @@ class HomeScreenTest {
 		assertEquals(listOf("Iris"), opened)
 	}
 
+	/** The time moves with the minutes, by little, and comes back: no pixel stays lit, none is far from its place. */
+	@Test
+	fun `at rest, the time drifts and comes back`() {
+		val drift = (0L..24L).map { restDrift(it).value }
+		assertEquals(0f, drift.first())
+		assertEquals(0f, drift.last())
+		assertEquals(Measure.restFloat.value, drift.max())
+		assertEquals(-Measure.restFloat.value, drift.min())
+		assertEquals(setOf(Measure.restStep.value), drift.zipWithNext { a, b -> kotlin.math.abs(a - b) }.toSet())
+	}
+
 	/** Held, OK gives the options and nothing else: what is left of the hold is not a click on the first of them. */
 	@Test
 	fun `a held OK gives the options, and opens nothing`() {

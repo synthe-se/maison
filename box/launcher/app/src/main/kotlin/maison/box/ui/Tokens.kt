@@ -56,13 +56,13 @@ internal object Measure {
 	const val SHEET_MS = 220
 	/** After the OK that opened the options is let go: how long another OK is still that hold, not a choice. */
 	const val HOLD_GAP_MS = 300L
-	/** At rest: how long without a key, how slowly the rest goes, how far the time rises and floats. */
+	/** At rest: how long without a key, how slowly the rest goes, how far the time rises, then drifts, and by how much a minute. */
 	const val REST_AFTER_MS = 180_000L
 	const val REST_FADE_MS = 1_600
 	const val REST_RISE_MS = 9_000
-	const val REST_FLOAT_MS = 40_000
 	val restRise = 48.dp
 	val restFloat = 12.dp
+	val restStep = 2.dp
 }
 
 private val Fraunces = FontFamily(Font(R.font.fraunces_opsz72_medium, FontWeight.Medium))

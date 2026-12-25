@@ -42,8 +42,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,7 +72,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -86,6 +85,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import maison.box.BoxApp
 import maison.box.HomeState
@@ -102,6 +102,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import android.text.format.DateFormat as AndroidDateFormat
 
 private const val MS_PER_MINUTE = 60_000L
@@ -409,10 +410,11 @@ private fun HomePage(
 	LaunchedEffect(wish, apps.size) {
 		apps.indexOfFirst { it.packageName == wish.packageName }.takeIf { it >= 0 }?.let { list.animateScrollToItem(it) }
 	}
+	val now by rememberNow()
 	Column(Modifier.fillMaxSize()) {
 		Spacer(Modifier.weight(1f))
-		Column(Modifier.padding(horizontal = Measure.safeX).offset(y = restingRise(resting))) {
-			Clock()
+		Column(Modifier.padding(horizontal = Measure.safeX).offset(y = restingRise(resting, now))) {
+			Clock(now)
 			state.house?.let { house -> Column(Modifier.graphicsLayer { alpha = chrome }) { HouseLines(house) } }
 		}
 		Spacer(Modifier.weight(1f))
@@ -430,31 +432,25 @@ private fun HomePage(
 }
 
 /**
- * How far up the time sits: it rises as the rest comes, then floats, slowly, while nobody is there. A pixel at a time:
- * the box draws the whole screen again for each move, and an animation would have it do so all night, for nothing
- * anyone can see.
+ * How far up the time sits: it rises as the rest comes, then moves a little with each minute, so that no pixel stays lit
+ * all night. Only with the minute: the screen is drawn again then anyway, and between two minutes the box draws nothing.
  */
 @Composable
-private fun restingRise(resting: Boolean): Dp {
+private fun restingRise(resting: Boolean, now: LocalDateTime): Dp {
 	val rise by animateDpAsState(
 		if (resting) -Measure.restRise else 0.dp,
 		tween(if (resting) Measure.REST_RISE_MS else Measure.REST_FADE_MS),
 		label = "rise",
 	)
 	if (!resting) return rise
-	val reach = with(LocalDensity.current) { Measure.restFloat.roundToPx() }
-	var float by remember { mutableIntStateOf(0) }
-	LaunchedEffect(reach) {
-		if (reach == 0) return@LaunchedEffect
-		delay(Measure.REST_RISE_MS.toLong())
-		var step = -1
-		while (true) {
-			if (abs(float + step) > reach) step = -step
-			float += step
-			delay(Measure.REST_FLOAT_MS / (2L * reach))
-		}
-	}
-	return rise + with(LocalDensity.current) { float.toDp() }
+	val since = remember { now }
+	return rise + restDrift(ChronoUnit.MINUTES.between(since, now))
+}
+
+/** Where the time has drifted to after that many minutes of rest: up, down, and up again, from its place. */
+internal fun restDrift(minutes: Long): Dp {
+	val steps = (Measure.restFloat / Measure.restStep).roundToInt()
+	return Measure.restStep * (abs((minutes + 3L * steps).mod(4 * steps) - 2 * steps) - steps)
 }
 
 /** The way to Applications: a small soft +, beside the stills, not one of them. */
@@ -567,19 +563,24 @@ private fun Tile(
 	}
 }
 
-/** The time, as long as someone looks. */
+/** The time, minute by minute, as long as someone looks. */
 @Composable
-private fun Clock() {
+private fun rememberNow(): State<LocalDateTime> {
 	val lifecycle = LocalLifecycleOwner.current.lifecycle
-	var now by remember { mutableStateOf(LocalDateTime.now()) }
+	val now = remember { mutableStateOf(LocalDateTime.now()) }
 	LaunchedEffect(lifecycle) {
 		lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 			while (true) {
-				now = LocalDateTime.now()
+				now.value = LocalDateTime.now()
 				delay(MS_PER_MINUTE - System.currentTimeMillis() % MS_PER_MINUTE)
 			}
 		}
 	}
+	return now
+}
+
+@Composable
+private fun Clock(now: LocalDateTime) {
 	val locale = LocalConfiguration.current.locales[0]
 	val hours = hoursFormat()
 	val date = remember(locale) { DateTimeFormatter.ofPattern(AndroidDateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale) }
