@@ -201,9 +201,15 @@ internal class HomeNav(private var actions: HomeActions) {
 
 	fun settings() = actions.settings()
 
-	private fun toggle(app: BoxApp) = actions.favor(state.favorites.toggled(app.packageName))
+	private fun toggle(app: BoxApp) = favor(state.favorites.toggled(app.packageName))
 
-	private fun move(name: String, by: Int) = actions.favor(state.favorites.moved(name, by))
+	private fun move(name: String, by: Int) = favor(state.favorites.moved(name, by))
+
+	/** Known here at once: on a slow box two keys come before the next image, and the second starts from the first's. */
+	private fun favor(favorites: List<String>) {
+		state = state.copy(favorites = favorites)
+		actions.favor(favorites)
+	}
 
 	/** Every key, before the elements see it; whether they must not. The one that wakes only wakes, down and up. */
 	fun swallows(event: KeyEvent): Boolean {

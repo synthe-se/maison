@@ -357,6 +357,23 @@ class HomeScreenTest {
 		assertEquals(listOf("Iris", "Arte", "Kodi", "Twitch"), favorites())
 	}
 
+	/** A slow box: the arrow held repeats before the screen is drawn again. */
+	@Test
+	fun `two moves within one image both count`() {
+		val favorites = showKeeping(names, names)
+		hold(Key.DirectionCenter)
+		press(listOf(Key.DirectionCenter))
+		compose.mainClock.autoAdvance = false
+		compose.onRoot().performKeyInput {
+			advanceEventTime(Measure.HOLD_GAP_MS + 100)
+			repeat(2) {
+				keyDown(Key.DirectionRight)
+				keyUp(Key.DirectionRight)
+			}
+		}
+		assertEquals(listOf("Iris", "Kodi", "Arte", "Twitch"), favorites())
+	}
+
 	/** Past the edge of the screen, the one carried is still in sight. */
 	@Test
 	fun `carried to the end of a long row, a favorite stays in sight`() {
