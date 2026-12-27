@@ -26,6 +26,10 @@ It is made for a box's smallest GPU and processor (a Mali-G31 fills few screens 
 - The clock's changed digits roll as the minute turns (`ui/Time.kt`). The time is a layer of its own: text
   steps from pixel to pixel, a layer glides between two. Between two minutes at rest, nothing is drawn.
 
+Behind another app it does nothing: what it shows is computed only while it is on the screen, whatever Maison
+says meanwhile (`HomeModel`), rest is counted only while it is looked at, and the day's picture is tried a few times,
+then again at the next return home.
+
 Measure on an emulator or a box, a release build: `dumpsys gfxinfo maison.box framestats`.
 
 A mouse does what the remote does, for a TV that has no remote (`ui/Mouse.kt`): the focus follows the

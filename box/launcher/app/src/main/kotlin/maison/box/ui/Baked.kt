@@ -32,8 +32,14 @@ internal fun baked(width: Int, height: Int, density: Float = 1f, hasAlpha: Boole
 		CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(it), Size(width.toFloat(), height.toFloat()), draw)
 	}
 
-/** In the GPU's own memory: nothing to send it at the first image that shows it, nor on each return home. */
-internal fun ImageBitmap.onGpu() = asAndroidBitmap().copy(Bitmap.Config.HARDWARE, false)?.asImageBitmap() ?: this
+/**
+ * Moved to the GPU's own memory: nothing to send it at the first image that shows it, nor on each return
+ * home. This one is given back at once: behind another app, no collection may come for it in hours.
+ */
+internal fun ImageBitmap.onGpu(): ImageBitmap {
+	val made = asAndroidBitmap()
+	return made.copy(Bitmap.Config.HARDWARE, false)?.asImageBitmap()?.also { made.recycle() } ?: this
+}
 
 /** [source] over the whole, what overflows cut evenly. */
 internal fun DrawScope.drawCropped(source: ImageBitmap) {

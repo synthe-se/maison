@@ -102,6 +102,10 @@ internal class HomeNav(private var actions: HomeActions) {
 		resting = true
 	}
 
+	fun wake() {
+		resting = false
+	}
+
 	/** The first tile takes the focus once the apps are known; after that, it stays where it is. */
 	fun begin(first: String?) {
 		if (wish.name == null && first != null) wish = Wish(Page.HOME, first)

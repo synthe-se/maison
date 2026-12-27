@@ -27,6 +27,8 @@ private const val TIMEOUT_MS = 15_000
 private const val DAYS_BACK = 7L
 private const val PICTURE = "wallpaper.jpg"
 private const val WORK = "wallpaper"
+/** Then it waits for the next return home, which asks again: no retry goes on for days behind the other apps. */
+private const val RETRIES = 3
 private val FEED_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 
 private fun picture(context: Context) = File(context.filesDir, PICTURE)
@@ -47,7 +49,7 @@ internal fun askPicture(context: Context) {
 /** Fetches the latest fitting picture and keeps it; the last one stays when this fails. */
 class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 	override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-		runCatching { fetch() }.fold({ Result.success() }, { Result.retry() })
+		runCatching { fetch() }.fold({ Result.success() }, { if (runAttemptCount < RETRIES) Result.retry() else Result.failure() })
 	}
 
 	private suspend fun fetch() {

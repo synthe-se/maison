@@ -3,6 +3,7 @@ package maison.box.ui
 import android.content.Intent
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +28,10 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.pressKey
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import maison.box.BoxApp
 import maison.box.HomeState
 import maison.box.House
@@ -103,6 +108,30 @@ class HomeScreenTest {
 		compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 		compose.mainClock.advanceTimeBy(100)
 		assertEquals(emptyList(), opened)
+		compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+		compose.mainClock.advanceTimeBy(100)
+		assertEquals(listOf("Iris"), opened)
+	}
+
+	/** Behind another app no rest is counted: the first key back home opens, it does not wake. */
+	@Test
+	fun `back from a long film, the home is awake`() {
+		val opened = mutableListOf<String>()
+		val owner = object : LifecycleOwner {
+			override val lifecycle = LifecycleRegistry(this)
+		}
+		compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+		compose.setContent {
+			CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+				HomeScreen(HomeState(listOf(app("Iris")), listOf("Iris")), HomeActions({ opened += it.name }, {}, {}, {}, {}))
+			}
+		}
+		compose.waitForIdle()
+		compose.mainClock.autoAdvance = false
+		compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+		compose.mainClock.advanceTimeBy(Measure.REST_AFTER_MS * 2)
+		compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+		compose.mainClock.advanceTimeBy(100)
 		compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 		compose.mainClock.advanceTimeBy(100)
 		assertEquals(listOf("Iris"), opened)

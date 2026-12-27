@@ -41,6 +41,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -62,11 +65,16 @@ internal fun HomeScreen(state: HomeState, actions: HomeActions) {
 	SideEffect { nav.follow(state, actions) }
 	val firstTile = state.favorites.firstOrNull() ?: PLUS_TAG.takeIf { state.apps.isNotEmpty() }
 	LaunchedEffect(firstTile) { nav.begin(firstTile) }
-	LaunchedEffect(nav.canRest) {
-		if (nav.canRest) {
-			nav.stirred.collectLatest {
-				delay(Measure.REST_AFTER_MS)
-				nav.rest()
+	// counted only while the home is looked at: back from a film, it is awake
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	LaunchedEffect(lifecycle, nav.canRest) {
+		lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+			nav.wake()
+			if (nav.canRest) {
+				nav.stirred.collectLatest {
+					delay(Measure.REST_AFTER_MS)
+					nav.rest()
+				}
 			}
 		}
 	}
