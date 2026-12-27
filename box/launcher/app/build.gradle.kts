@@ -20,8 +20,11 @@ android {
 		// Any Android TV from 9 on (Pie: no-name boxes stop there).
 		minSdk = 28
 		targetSdk = 37
-		versionCode = 6
-		versionName = "0.4.0"
+		versionCode = 7
+		versionName = "0.5.0"
+		// Unsplash answers an app that has a key: none, and the pictures come from the other sources.
+		val unsplashKey = providers.environmentVariable("MAISON_BOX_UNSPLASH_KEY").getOrElse("")
+		buildConfigField("String", "UNSPLASH_KEY", "\"$unsplashKey\"")
 	}
 
 	// The release key never enters the repo: MAISON_BOX_SIGNING names a properties file
@@ -63,7 +66,10 @@ android {
 		disable += "QueryPermissionsNeeded"
 	}
 
-	buildFeatures { compose = true }
+	buildFeatures {
+		compose = true
+		buildConfig = true
+	}
 
 	// Robolectric renders the composables with the merged resources (fonts, drawables).
 	testOptions { unitTests { isIncludeAndroidResources = true } }

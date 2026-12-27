@@ -12,24 +12,22 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.random.Random
 
-private const val FEED = "https://api.wikimedia.org/feed/v1/wikipedia/%s/featured/"
 /** Wikimedia answers 403 to a client that does not say who it is. */
 private const val USER_AGENT = "MaisonBox/0.1 (https://github.com/uplg/maison) launcher"
 private const val TIMEOUT_MS = 15_000
-private const val DAYS_BACK = 7L
 private const val PICTURE = "wallpaper.jpg"
 private const val WORK = "wallpaper"
 /** Then it waits for the next return home, which asks again: no retry goes on for days behind the other apps. */
 private const val RETRIES = 3
-private val FEED_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 
 private fun picture(context: Context) = File(context.filesDir, PICTURE)
 
@@ -46,7 +44,7 @@ internal fun askPicture(context: Context) {
 	WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)
 }
 
-/** Fetches the latest fitting picture and keeps it; the last one stays when this fails. */
+/** Fetches a picture from a source drawn at random, the others when it fails, and keeps it; the last one stays when they all do. */
 class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 	override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
 		runCatching { fetch() }.fold({ Result.success() }, { if (runAttemptCount < RETRIES) Result.retry() else Result.failure() })
@@ -54,13 +52,14 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
 	private suspend fun fetch() {
 		val today = LocalDate.now()
-		val feed = FEED.format(Locale.getDefault().language)
-		val chosen = (0..DAYS_BACK).asSequence()
-			.map { today.minusDays(it) }
-			.firstNotNullOf { day -> dayPicture(get(feed + day.format(FEED_DAY)).decodeToString()) }
+		val last = applicationContext.boxStore.data.first()[Keys.PICTURE_CREDIT]
+		val web = Web { url, headers -> get(url, headers).decodeToString() }
+		val (chosen, bytes) = pictureSources(Locale.getDefault(), BuildConfig.UNSPLASH_KEY).shuffled().firstNotNullOf { source ->
+			runCatching { source.find(web, Random)?.takeIf { it.credit != last }?.let { it to photo(it.url) } }.getOrNull()
+		}
 		val kept = picture(applicationContext)
 		val fresh = File(kept.path + ".new")
-		fresh.writeBytes(get(chosen.url))
+		fresh.writeBytes(bytes)
 		check(fresh.renameTo(kept)) { "the picture was not kept" }
 		applicationContext.boxStore.edit {
 			it[Keys.PICTURE_DAY] = today.toString()
@@ -68,11 +67,19 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWor
 		}
 	}
 
-	private fun get(url: String): ByteArray {
+	/** The picture's bytes, once they are known to be one: a page of excuses is not kept for a day. */
+	private fun photo(url: String) = get(url).also { bytes ->
+		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+		BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+		check(bounds.outWidth > 0) { "not a picture" }
+	}
+
+	private fun get(url: String, headers: Map<String, String> = emptyMap()): ByteArray {
 		val connection = URL(url).openConnection() as HttpURLConnection
 		connection.connectTimeout = TIMEOUT_MS
 		connection.readTimeout = TIMEOUT_MS
 		connection.setRequestProperty("User-Agent", USER_AGENT)
+		headers.forEach(connection::setRequestProperty)
 		try {
 			return connection.inputStream.use { it.readBytes() }
 		} finally {

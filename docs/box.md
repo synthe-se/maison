@@ -52,9 +52,12 @@ it is disabled (the cleanup below does both).
 After three minutes without a key the home rests: everything goes but the time, which rises and
 floats slowly over the picture; the first key only wakes it, at once.
 
-The day's picture is Wikimedia's featured picture in the box's language: landscape and credited in
-a name and a license, else an earlier day's. Fetched by WorkManager once a day, on network; the
-last one stays offline, the plain ground before any. Author and license are always shown.
+The day's picture comes from a source drawn at random (`Pictures.kt`), another when it does not answer: Bing's
+pictures of the last eight days, Wikimedia Commons' landscapes voted the finest by its community, and Unsplash when
+the build has a key (`MAISON_BOX_UNSPLASH_KEY`, free at unsplash.com/developers; never in the repository, but whoever
+has the APK can read it). Only landscapes wide enough for a screen, neither portraits nor panoramas, with a clean
+credit, always shown. Fetched by WorkManager once a day, on network; the last one stays offline, the plain ground
+before any. Bing's address is not a documented API, and its photos belong to their agencies: for one's own home.
 
 Over ADB only (the receiver wants DUMP, the shell's alone):
 

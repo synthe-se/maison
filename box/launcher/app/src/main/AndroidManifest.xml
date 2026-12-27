@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:tools="http://schemas.android.com/tools">
 
-	<!-- The day's picture, from Wikimedia. -->
+	<!-- The day's picture (Pictures.kt). -->
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<!-- Uninstall, from an app's options: the system still asks before removing anything. -->
