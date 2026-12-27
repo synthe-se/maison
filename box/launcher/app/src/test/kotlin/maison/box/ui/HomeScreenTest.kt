@@ -1,10 +1,21 @@
 package maison.box.ui
 
 import android.content.Intent
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -129,9 +140,12 @@ class HomeScreenTest {
 		compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
 		compose.waitForIdle()
 		assertEquals(emptyList(), opened)
-		// let go for good, OK chooses
+		compose.onNodeWithText("Ouvrir").assertIsDisplayed()
+		// let go for good, OK chooses: move, take off, open
 		compose.onRoot().performKeyInput {
 			advanceEventTime(Measure.HOLD_GAP_MS + 100)
+			pressKey(Key.DirectionDown)
+			pressKey(Key.DirectionDown)
 			pressKey(Key.DirectionCenter)
 		}
 		compose.waitForIdle()
@@ -156,7 +170,12 @@ class HomeScreenTest {
 		assert(opened.single() in apps.take(Measure.COLUMNS).map { it.name }) { "opened ${opened.single()}, not in the first row" }
 	}
 
-	private fun still(name: String) = compose.onNodeWithContentDescription(name, useUnmergedTree = true)
+	/** On the page that shows: the other one is made too, and placed nowhere. */
+	private val placed = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
+
+	private fun still(name: String) = compose.onAllNodesWithContentDescription(name, useUnmergedTree = true).filterToOne(placed)
+
+	private fun assertHidden(name: String) = compose.onAllNodes(hasText(name) and placed).assertCountEquals(0)
 
 	private fun showMouse(opened: MutableList<String> = mutableListOf(), favored: MutableList<List<String>> = mutableListOf()) {
 		val apps = listOf(app("Iris"), app("Twitch"))
@@ -231,5 +250,125 @@ class HomeScreenTest {
 		still("Iris").performMouseInput { click() }
 		compose.mainClock.advanceTimeBy(100)
 		assertEquals(listOf("Iris"), opened)
+	}
+
+	private lateinit var back: OnBackPressedDispatcher
+
+	/** A home that keeps what it is told, as the real one does. */
+	private fun showKeeping(names: List<String>, first: List<String>, opened: MutableList<String> = mutableListOf()): () -> List<String> {
+		val apps = names.map(::app)
+		var favorites by mutableStateOf(first)
+		compose.setContent {
+			back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+			HomeScreen(HomeState(apps, favorites), HomeActions({ opened += it.name }, {}, {}, {}, { favorites = it }))
+		}
+		compose.waitForIdle()
+		return { favorites }
+	}
+
+	private fun press(keys: List<Key>) = keys.forEach { key ->
+		compose.onRoot().performKeyInput {
+			advanceEventTime(Measure.HOLD_GAP_MS + 100)
+			pressKey(key)
+		}
+		compose.waitForIdle()
+	}
+
+	private fun hold(key: Key) {
+		compose.onRoot().performKeyInput {
+			keyDown(key)
+			advanceEventTime(HELD_MS)
+			keyUp(key)
+		}
+		compose.waitForIdle()
+	}
+
+	private val names = listOf("Arte", "Iris", "Kodi", "Twitch")
+
+	@Test
+	fun `behind the plus, each OK adds or takes off, and opens nothing`() {
+		val opened = mutableListOf<String>()
+		val favorites = showKeeping(names, listOf("Iris"), opened)
+		// the first that is no favorite has the focus
+		press(listOf(Key.DirectionRight, Key.DirectionCenter, Key.DirectionCenter))
+		assertEquals(listOf("Iris", "Arte"), favorites())
+		press(listOf(Key.DirectionRight, Key.DirectionRight, Key.DirectionCenter))
+		assertEquals(listOf("Iris", "Arte", "Kodi"), favorites())
+		press(listOf(Key.DirectionCenter))
+		assertEquals(listOf("Iris", "Arte"), favorites())
+		assertEquals(emptyList(), opened)
+	}
+
+	@Test
+	fun `choosing, Back is the home again, on the plus`() {
+		val favorites = showKeeping(names, listOf("Iris"))
+		press(listOf(Key.DirectionRight, Key.DirectionCenter))
+		// up stays in the rows: nothing ends the choice without a word
+		press(listOf(Key.DirectionUp, Key.DirectionCenter))
+		assertEquals(listOf("Iris", "Arte"), favorites())
+		compose.runOnUiThread { back.onBackPressed() }
+		compose.waitForIdle()
+		assertHidden("Twitch")
+		compose.onNodeWithTag(PLUS_TAG, useUnmergedTree = true).assertIsFocused()
+	}
+
+	@Test
+	fun `choosing, a held OK counts once`() {
+		val favorites = showKeeping(names, listOf("Iris"))
+		press(listOf(Key.DirectionRight, Key.DirectionCenter))
+		hold(Key.DirectionCenter)
+		assertEquals(listOf("Iris", "Arte"), favorites())
+	}
+
+	@Test
+	fun `a held OK then an OK moves a favorite, the arrows carry it`() {
+		val favorites = showKeeping(names, names)
+		hold(Key.DirectionCenter)
+		press(listOf(Key.DirectionCenter, Key.DirectionRight, Key.DirectionRight, Key.DirectionLeft, Key.DirectionCenter))
+		assertEquals(listOf("Iris", "Arte", "Kodi", "Twitch"), favorites())
+	}
+
+	/** Past the edge of the screen, the one carried is still in sight. */
+	@Test
+	fun `carried to the end of a long row, a favorite stays in sight`() {
+		val many = (1..10).map { "App $it" }
+		val favorites = showKeeping(many, many)
+		hold(Key.DirectionCenter)
+		press(listOf(Key.DirectionCenter))
+		repeat(9) { press(listOf(Key.DirectionRight)) }
+		assertEquals("App 1", favorites().last())
+		still("App 1").assertIsDisplayed()
+	}
+
+	@Test
+	fun `taken off the home, a favorite leaves the focus to the next one`() {
+		val opened = mutableListOf<String>()
+		val favorites = showKeeping(names, listOf("Arte", "Iris"), opened)
+		hold(Key.DirectionCenter)
+		press(listOf(Key.DirectionDown, Key.DirectionCenter))
+		assertEquals(listOf("Iris"), favorites())
+		press(listOf(Key.DirectionCenter))
+		assertEquals(listOf("Iris"), opened)
+	}
+
+	@Test
+	fun `no favorite yet, the plus has the focus`() {
+		showKeeping(names, emptyList())
+		compose.onNodeWithTag(PLUS_TAG, useUnmergedTree = true).assertIsFocused()
+	}
+
+	/** The apps' page kept ready behind takes neither the focus nor the arrows of the home. */
+	@Test
+	fun `the page made ahead stays out of the way`() {
+		val opened = mutableListOf<String>()
+		showKeeping(names, listOf("Iris"), opened)
+		compose.mainClock.advanceTimeBy(Measure.WARM_AFTER_MS + 100)
+		compose.waitForIdle()
+		assertHidden("Twitch")
+		press(listOf(Key.DirectionCenter))
+		assertEquals(listOf("Iris"), opened)
+		press(listOf(Key.DirectionUp, Key.DirectionRight))
+		compose.onNodeWithText("Twitch").assertIsDisplayed()
+		compose.onNodeWithText("Applications").assertIsFocused()
 	}
 }

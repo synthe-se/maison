@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.Settings
 import android.util.DisplayMetrics
@@ -12,12 +13,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import maison.box.ui.Measure
+import maison.box.ui.still
 
 /** An app of the box, as its tiles show it. */
 @Immutable
 internal data class BoxApp(
 	val packageName: String,
 	val name: String,
+	/** Its still as the tile draws it, card and corners included. */
 	val picture: ImageBitmap,
 	/** Part of the system: it cannot go. */
 	val system: Boolean,
@@ -35,7 +44,7 @@ internal data class BoxApp(
  */
 internal class BoxApps(private val context: Context) {
 	private val packages = context.packageManager
-	private val made = mutableMapOf<String, BoxApp>()
+	private val made = ConcurrentHashMap<String, BoxApp>()
 
 	/** The settings' name, and the way there. */
 	val settings: Pair<String, Intent>? by lazy {
@@ -43,17 +52,20 @@ internal class BoxApps(private val context: Context) {
 		intent.resolveActivity(packages)?.let { packages.applicationName(it.packageName) to intent }
 	}
 
-	fun read(): List<BoxApp> {
+	/** On every core: at the first start, each still is made. */
+	suspend fun read(): List<BoxApp> = coroutineScope {
 		val settings = Intent(Settings.ACTION_SETTINGS).resolveActivity(packages)?.packageName
 		val tv = packages.queryActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER))
 		// the system's own phone activities stay out: tools a TV home has no use for
 		val phone = packages.queryActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
 			.filter { it.activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 }
-		return (tv + phone)
+		(tv + phone)
 			.map { it.activityInfo.applicationInfo }
 			.distinctBy { it.packageName }
 			.filter { it.packageName != context.packageName && it.packageName != settings }
-			.mapNotNull(::app)
+			.map { async { app(it) } }
+			.awaitAll()
+			.filterNotNull()
 			.sortedBy { it.name.lowercase(Locale.getDefault()) }
 	}
 
@@ -67,12 +79,23 @@ internal class BoxApps(private val context: Context) {
 		return BoxApp(
 			info.packageName,
 			packages.getApplicationLabel(info).toString(),
-			(banner ?: packages.getApplicationIcon(info)).toBitmap().asImageBitmap(),
+			(banner ?: packages.getApplicationIcon(info)).asStill(wide = banner != null),
 			info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
 			opens,
 			updatedAt,
 			wide = banner != null,
 		).also { made[info.packageName] = it }
+	}
+
+	/** Its whole still, made once (ui/Baked.kt). A drawable of no size of its own is given a tile's. */
+	private fun Drawable.asStill(wide: Boolean): ImageBitmap {
+		val density = context.resources.displayMetrics.density
+		val drawn = if (intrinsicWidth > 0 && intrinsicHeight > 0) {
+			toBitmap()
+		} else {
+			toBitmap((Measure.stillW.value * density).roundToInt(), (Measure.stillH.value * density).roundToInt())
+		}
+		return still(drawn.asImageBitmap(), wide, density)
 	}
 
 	/** Its TV banner at the largest density it has; a phone app has none. */

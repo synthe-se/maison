@@ -1,0 +1,4 @@
+# All of the launcher's own code, compiled at install: it is small, and what changed since the
+# profile was last made on a box (src/release/generated) must not be interpreted on one.
+HSPLmaison/box/**->**(**)**
+Lmaison/box/**;

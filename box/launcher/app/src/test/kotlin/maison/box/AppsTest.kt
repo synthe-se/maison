@@ -37,9 +37,17 @@ class AppsTest {
 	}
 
 	@Test
-	fun `an app is added once, at the end`() {
-		assertEquals(listOf("a", "b"), listOf("a").with("b"))
-		assertEquals(listOf("a"), listOf("a").with("a"))
+	fun `a favorite is added at the end, and taken off by the same gesture`() {
+		assertEquals(listOf("a", "b"), listOf("a").toggled("b"))
+		assertEquals(listOf("b"), listOf("a", "b").toggled("a"))
+	}
+
+	@Test
+	fun `one taken off leaves the focus to its neighbour`() {
+		val row = listOf("a", "b", "c")
+		assertEquals("c", row.besides("b"))
+		assertEquals("b", row.besides("c"))
+		assertEquals(null, listOf("a").besides("a"))
 	}
 
 	@Test

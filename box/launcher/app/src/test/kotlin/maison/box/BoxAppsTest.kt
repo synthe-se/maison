@@ -10,12 +10,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [28])
 class BoxAppsTest {
 	private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -38,7 +41,7 @@ class BoxAppsTest {
 		packages.addIntentFilterForActivity(activity, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(category) })
 	}
 
-	private fun read() = BoxApps(context).read().associateBy { it.packageName }
+	private fun read() = runBlocking { BoxApps(context).read() }.associateBy { it.packageName }
 
 	@Test
 	fun `a TV app shows, its way in the TV one`() {
@@ -69,7 +72,7 @@ class BoxAppsTest {
 		val phone = ComponentName("com.both", "com.both.Phone")
 		packages.addActivityIfNotPresent(phone)
 		packages.addIntentFilterForActivity(phone, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
-		val all = BoxApps(context).read().filter { it.packageName == "com.both" }
+		val all = runBlocking { BoxApps(context).read() }.filter { it.packageName == "com.both" }
 		assertEquals(1, all.size)
 		assertTrue(all.single().opens.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER))
 	}

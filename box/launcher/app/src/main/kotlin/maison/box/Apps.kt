@@ -13,12 +13,19 @@ internal fun favoritesOf(saved: String?, apps: List<BoxApp>): List<String> {
 
 internal fun List<String>.saved() = joinToString(SEPARATOR)
 
-internal fun List<String>.with(name: String) = if (name in this) this else this + name
-
 /** [name] [by] places along, stopped at the ends. */
 internal fun List<String>.moved(name: String, by: Int): List<String> {
 	val from = indexOf(name)
 	if (from < 0) return this
 	val to = (from + by).coerceIn(indices)
 	return toMutableList().apply { add(to, removeAt(from)) }
+}
+
+/** On the home or off it. */
+internal fun List<String>.toggled(name: String) = if (name in this) this - name else this + name
+
+/** Who takes the focus when [name] leaves the row: the next one, else the one before, else no one. */
+internal fun List<String>.besides(name: String): String? {
+	val at = indexOf(name)
+	return if (at < 0) null else getOrNull(at + 1) ?: getOrNull(at - 1)
 }

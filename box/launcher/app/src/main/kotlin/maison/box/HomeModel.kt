@@ -2,9 +2,6 @@ package maison.box
 
 import android.app.Application
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +15,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import maison.box.ui.Backdrop
+import maison.box.ui.backdrop
 import java.time.LocalDate
 
 /** What the home shows. */
@@ -26,7 +25,7 @@ internal data class HomeState(
 	val apps: List<BoxApp> = emptyList(),
 	val favorites: List<String> = emptyList(),
 	val house: House? = null,
-	val wallpaper: ImageBitmap? = null,
+	val wallpaper: Backdrop? = null,
 	val credit: String? = null,
 	val settingsName: String = "",
 )
@@ -36,12 +35,14 @@ internal class HomeModel(application: Application) : AndroidViewModel(applicatio
 	private val boxApps = BoxApps(application)
 	private val store = application.boxStore
 	private val apps = MutableStateFlow(emptyList<BoxApp>())
-	private val wallpaper = MutableStateFlow<ImageBitmap?>(null)
+	private val wallpaper = MutableStateFlow<Backdrop?>(null)
 
-	val state: StateFlow<HomeState> = combine(apps, store.data, wallpaper) { apps, saved, picture ->
+	private val favorites = Favorites(store, viewModelScope)
+
+	val state: StateFlow<HomeState> = combine(apps, store.data, wallpaper, favorites.chosen) { apps, saved, picture, chosen ->
 		HomeState(
 			apps,
-			favoritesOf(saved[Keys.FAVORITES], apps),
+			favoritesOf(chosen.saved, apps),
 			fresh(saved.house(), System.currentTimeMillis()),
 			picture,
 			saved[Keys.PICTURE_CREDIT],
@@ -53,8 +54,12 @@ internal class HomeModel(application: Application) : AndroidViewModel(applicatio
 
 	init {
 		viewModelScope.launch {
-			store.data.map { it[Keys.PICTURE_DAY] }.distinctUntilChanged().collect {
-				wallpaper.value = keptPicture(context)?.asImageBitmap()
+			val looks = store.data.map { it[Keys.PICTURE_DAY] to (fresh(it.house(), System.currentTimeMillis())?.night == true) }
+			looks.distinctUntilChanged().collect { (_, night) ->
+				val screen = context.resources.displayMetrics
+				wallpaper.value = keptPicture(context)?.let {
+					withContext(Dispatchers.Default) { backdrop(it, night, screen.widthPixels, screen.heightPixels) }
+				}
 			}
 		}
 	}
@@ -67,7 +72,5 @@ internal class HomeModel(application: Application) : AndroidViewModel(applicatio
 		}
 	}
 
-	fun favor(chosen: List<String>) {
-		viewModelScope.launch { store.edit { it[Keys.FAVORITES] = chosen.saved() } }
-	}
+	fun favor(chosen: List<String>) = favorites.choose(chosen)
 }

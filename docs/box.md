@@ -7,12 +7,30 @@ our own. Both parts can go back: nothing leaves the system partition.
 
 Compose for TV, one APK, usable on any Android TV from Android 9. It hardcodes no app: a first home
 takes the apps the person installed (TV apps, and the phone apps they installed: an uncertified box's
-store gives Netflix's and Prime's phone builds; a phone app shows its icon whole), then favorites are chosen on the box (hold OK: add, move,
-remove, app info, uninstall through the system's own confirmation). Tabs Home and Apps, as Google's
+store gives Netflix's and Prime's phone builds; a phone app shows its icon whole), then favorites are chosen on the box: the + after them
+shows every app, a check on each favorite, and OK adds or takes off, as many as wanted, until Back. Hold OK
+on an app for the rest, what is wanted first: move (the arrows carry it) or add, remove, open, app info,
+uninstall through the system's own confirmation. Tabs Home and Apps, as Google's
 launcher has them; Iris's type, palette and focus.
 
+It is made for a box's smallest GPU and processor (a Mali-G31 fills few screens an image):
+
+- What does not move is drawn once, off the main thread, and kept in the GPU's memory (`ui/Baked.kt`,
+  `ui/Backdrop.kt`): the picture with its scrims, each app's whole still.
+- What moves is read as it is drawn (`faded`, `graphicsLayer`), never composed at each image, and no fade
+  of a page takes a layer of its own.
+- Both pages are made once and kept, the hidden one placed nowhere; the apps' page is made one tile an
+  image once the home has come up, and a screen of tiles is kept ready on each side.
+- `FocusSurface` is one node on Compose's foundation, asleep until the focus comes: no tv-material Surface.
+- Where the home is lives in `ui/HomeNav.kt`; only what the screen shows of it is state.
+- The clock's changed digits roll as the minute turns (`ui/Time.kt`). The time is a layer of its own: text
+  steps from pixel to pixel, a layer glides between two. Between two minutes at rest, nothing is drawn.
+
+Measure on an emulator or a box, a release build: `dumpsys gfxinfo maison.box framestats`.
+
 A mouse does what the remote does, for a TV that has no remote (`ui/Mouse.kt`): the focus follows the
-pointer, a click is OK, a right or held click the long OK, a right click on nothing Back. Moving, a
+pointer, a click is OK, a right or held click the long OK, a right click on nothing Back. Choosing
+favorites, a click is OK and a right click is done. Moving, a
 click on another favorite puts it there. The pointer wakes the rest; no click opens anything while the
 home fades back.
 
@@ -28,7 +46,7 @@ The release key lives in `~/maison-box/keys/`. Becoming the home:
 it is disabled (the cleanup below does both).
 
 After three minutes without a key the home rests: everything goes but the time, which rises and
-floats slowly over the picture; the first key only wakes it.
+floats slowly over the picture; the first key only wakes it, at once.
 
 The day's picture is Wikimedia's featured picture in the box's language: landscape and credited in
 a name and a license, else an earlier day's. Fetched by WorkManager once a day, on network; the

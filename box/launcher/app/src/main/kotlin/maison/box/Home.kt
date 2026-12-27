@@ -25,6 +25,8 @@ class Home : ComponentActivity() {
 			uninstall = { startActivity(Intent(Intent.ACTION_DELETE, packageUri(it))) },
 			favor = model::favor,
 		)
+		// the picture covers it all: the theme's ground is for the start alone, not one more screen to fill
+		window.setBackgroundDrawable(null)
 		setContent {
 			val state by model.state.collectAsStateWithLifecycle()
 			HomeScreen(state, actions)

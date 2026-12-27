@@ -38,6 +38,8 @@ internal object Measure {
 	val sheet = 340.dp
 	val dot = 9.dp
 	val sunIcon = 22.dp
+	val badge = 20.dp
+	val badgeIcon = 12.dp
 	val xs = 4.dp
 	val s = 6.dp
 	val m = 8.dp
@@ -51,15 +53,25 @@ internal object Measure {
 	val ringOffset = 2.dp
 	const val COLUMNS = 5
 	const val CARD_SCALE = 1.06f
-	const val FOCUS_MS = 150
-	const val PAGE_MS = 280
-	const val SHEET_MS = 220
+	/** A favorite being moved: lifted off the row. */
+	const val MOVE_SCALE = 1.12f
+	/** The focus's springs, how stiff: it comes at once, leaves softly. */
+	const val FOCUS_IN = 1_500f
+	const val FOCUS_OUT = 700f
+	const val PAGE_MS = 200
+	const val SHEET_MS = 180
+	/** The apps' page is made ahead, once the home has come up: not during its own animation. */
+	const val WARM_AFTER_MS = 700L
 	/** After the OK that opened the options is let go: how long another OK is still that hold, not a choice. */
 	const val HOLD_GAP_MS = 300L
 	/** At rest: how long without a key, how slowly the rest goes, how far the time rises, then drifts, and by how much a minute. */
 	const val REST_AFTER_MS = 180_000L
 	const val REST_FADE_MS = 1_600
 	const val REST_RISE_MS = 9_000
+	/** The first key brings it all back: at once. */
+	const val WAKE_MS = 260
+	/** The minute turning: its digits, and the time's drift. */
+	const val MINUTE_MS = 700
 	val restRise = 48.dp
 	val restFloat = 12.dp
 	val restStep = 2.dp

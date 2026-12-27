@@ -3,10 +3,8 @@ package maison.box.ui
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -19,22 +17,21 @@ import androidx.compose.ui.input.pointer.pointerInput
  * one is the long OK; a right click nothing took is Back (HomeScreen).
  */
 
-/** On one element: the focus follows the pointer in, a click is [click], a right or held one [options]. */
-internal fun Modifier.mouse(focus: FocusRequester, click: State<() -> Unit>, options: State<(() -> Unit)?>) = this
-	.focusRequester(focus)
-	.pointerInput(Unit) {
+/** On one element: the focus follows the pointer in, a click is [light]'s, a right or held one its long one. */
+internal fun Modifier.mouse(focus: FocusRequester, light: FocusLight) = this
+	.pointerInput(light) {
 		awaitPointerEventScope {
 			while (true) {
 				if (awaitPointerEvent().type == PointerEventType.Enter) focus.requestFocus()
 			}
 		}
 	}
-	.pointerInput(Unit) {
+	.pointerInput(light) {
 		awaitEachGesture {
 			val down = awaitFirstDown()
 			if (currentEvent.buttons.isSecondaryPressed) {
 				// nothing to offer: left to the home, where it is Back
-				val offered = options.value ?: return@awaitEachGesture
+				val offered = light.onLongClick ?: return@awaitEachGesture
 				down.consume()
 				focus.requestFocus()
 				offered()
@@ -49,15 +46,15 @@ internal fun Modifier.mouse(focus: FocusRequester, click: State<() -> Unit>, opt
 			when {
 				up != null -> {
 					up.consume()
-					click.value()
+					light.onClick()
 				}
 				// held long: the long OK when there is one, else a slow click
-				held -> options.value?.let { offered ->
+				held -> light.onLongClick?.let { offered ->
 					offered()
 					waitForUpOrCancellation()?.consume()
 				} ?: waitForUpOrCancellation()?.let {
 					it.consume()
-					click.value()
+					light.onClick()
 				}
 			}
 		}
