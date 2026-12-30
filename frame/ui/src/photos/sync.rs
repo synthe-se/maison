@@ -70,6 +70,7 @@ fn run(
     said: &Sender<Said>,
     wake: &(dyn Fn() + Send + Sync),
 ) {
+    cache.sweep();
     let mut wanted: Option<Vec<Photo>> = None;
     let mut attempts = 0_u32;
     loop {

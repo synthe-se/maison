@@ -1412,6 +1412,8 @@ mod tests {
         let asleep = app.touched + crate::backlight::DIM_AFTER;
         photos_on(&mut app, asleep);
         app.screen(asleep);
+        // far from the fade: the wall clock's own could turn within it
+        app.minute = Some(asleep + Duration::from_secs(30));
         app.dirty = false;
 
         // the fade: every frame, the same screen

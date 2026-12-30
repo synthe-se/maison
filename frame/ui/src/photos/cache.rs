@@ -62,9 +62,8 @@ impl Cache {
         self.dir.join(format!("{id}{EXTENSION}"))
     }
 
-    /// What is kept, by id, with its size. Anything else there (a temp file a power cut left)
-    /// goes.
-    pub fn kept(&self) -> Vec<(String, u64)> {
+    /// Every entry of the directory, with the photo's id when it is one.
+    fn entries(&self) -> Vec<(Option<String>, std::fs::DirEntry)> {
         let entries = match std::fs::read_dir(&self.dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == ErrorKind::NotFound => return Vec::new(),
@@ -73,17 +72,33 @@ impl Cache {
                 return Vec::new();
             }
         };
-        let mut kept = Vec::new();
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let id = name.to_str().and_then(|n| n.strip_suffix(EXTENSION));
-            match (id.filter(|id| is_id(id)), entry.metadata()) {
-                (Some(id), Ok(meta)) => kept.push((id.to_string(), meta.len())),
-                _ => {
-                    let _ = std::fs::remove_file(entry.path());
-                }
+        entries
+            .flatten()
+            .map(|entry| {
+                let name = entry.file_name();
+                let id = name.to_str().and_then(|n| n.strip_suffix(EXTENSION));
+                (id.filter(|id| is_id(id)).map(str::to_string), entry)
+            })
+            .collect()
+    }
+
+    /// What is no photo (a temp file a power cut left) goes. Once, before anything is saved: a
+    /// photo being written is such a file too.
+    pub fn sweep(&self) {
+        for (id, entry) in self.entries() {
+            if id.is_none() {
+                let _ = std::fs::remove_file(entry.path());
             }
         }
+    }
+
+    /// What is kept, by id, with its size.
+    pub fn kept(&self) -> Vec<(String, u64)> {
+        let mut kept: Vec<_> = self
+            .entries()
+            .into_iter()
+            .filter_map(|(id, entry)| Some((id?, entry.metadata().ok()?.len())))
+            .collect();
         kept.sort();
         kept
     }
@@ -208,7 +223,13 @@ mod tests {
         let torn = state.join(DIR).join(format!(".{}.jpg.tmp", id(2)));
         std::fs::write(&torn, b"jp").unwrap();
         assert_eq!(cache.ids(), [id(1)]);
+        assert!(
+            torn.exists(),
+            "a look removes nothing: it may be being written"
+        );
+        cache.sweep();
         assert!(!torn.exists());
+        assert_eq!(cache.ids(), [id(1)]);
         cache.clear();
         assert!(!state.join(DIR).exists());
         cache.clear();

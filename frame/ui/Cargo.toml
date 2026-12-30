@@ -20,10 +20,8 @@ sdl3 = { version = "0.24.0", features = ["build-from-source-static", "ttf"] }
 # `=`: a sys crate's version carries the C library it vendors (`0.7.1+SDL-ttf-3.2.2`), so the
 # SDL_ttf linked in changes only when chosen here, never by a `cargo update`
 sdl3-ttf-sys = { version = "=0.7.3", features = ["build-static-vendored"] }
-# HTTP without an async runtime: rustls (ring) and the webpki roots, gzip. Held below 3.6, whose
-# `rustls` feature brings aws-lc (C and assembly to cross-build for the frame) in ring's place:
-# frame-tools (frame-kernel) asks ureq's default features, so both move together or not at all
-ureq = "~3.5.2"
+# HTTP without an async runtime: rustls (aws-lc) and the webpki roots, gzip
+ureq = "3.6.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # the house's clock (Tempo's hours, the shutters' times): maison_api's HOUSE_TZ and its Tz
