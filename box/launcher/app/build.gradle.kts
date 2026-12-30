@@ -20,8 +20,8 @@ android {
 		// Any Android TV from 9 on (Pie: no-name boxes stop there).
 		minSdk = 28
 		targetSdk = 37
-		versionCode = 7
-		versionName = "0.5.0"
+		versionCode = 8
+		versionName = "0.5.1"
 		// Unsplash answers an app that has a key: none, and the pictures come from the other sources.
 		val unsplashKey = providers.environmentVariable("MAISON_BOX_UNSPLASH_KEY").getOrElse("")
 		buildConfigField("String", "UNSPLASH_KEY", "\"$unsplashKey\"")
