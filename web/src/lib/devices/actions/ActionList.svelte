@@ -77,9 +77,9 @@
 		{/each}
 	</ol>
 	<div>
-		<button type="button" class="btn" bind:this={addButton} aria-describedby={problem} onclick={add}
-			><Icon name="plus" />{m.action_add()}</button
-		>
+		<button type="button" class="btn" bind:this={addButton} aria-describedby={problem} onclick={add}>
+			<Icon name="plus" />{m.action_add()}
+		</button>
 	</div>
 </section>
 

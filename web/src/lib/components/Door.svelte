@@ -18,7 +18,9 @@
 	const id = $props.id();
 </script>
 
-<svelte:head><title>{pageTitle(title)}</title></svelte:head>
+<svelte:head>
+	<title>{pageTitle(title)}</title>
+</svelte:head>
 
 <section class="door stack loose" aria-labelledby={id}>
 	{@render mark?.()}

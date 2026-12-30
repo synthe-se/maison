@@ -45,17 +45,17 @@
 <Group id="shutters-title" title={m.shutters_title()} bind:heading={title}>
 	{#snippet actions()}
 		{#if online.length}
-			<button class="btn" {...pending(all.is('open'))} onclick={() => moveAll(true)}
-				><Icon name="arrow-up" busy={all.is('open')} />{m.shutters_all_open()}</button
-			>
-			<button class="btn" {...pending(all.is('close'))} onclick={() => moveAll(false)}
-				><Icon name="arrow-down" busy={all.is('close')} />{m.shutters_all_close()}</button
-			>
+			<button class="btn" {...pending(all.is('open'))} onclick={() => moveAll(true)}>
+				<Icon name="arrow-up" busy={all.is('open')} />{m.shutters_all_open()}
+			</button>
+			<button class="btn" {...pending(all.is('close'))} onclick={() => moveAll(false)}>
+				<Icon name="arrow-down" busy={all.is('close')} />{m.shutters_all_close()}
+			</button>
 		{/if}
 		<AdminOnly reason={false}>
-			<button class="icon-btn" aria-label={m.shutters_add()} aria-haspopup="dialog" onclick={() => (adding = true)}
-				><Icon name="plus" /></button
-			>
+			<button class="icon-btn" aria-label={m.shutters_add()} aria-haspopup="dialog" onclick={() => (adding = true)}>
+				<Icon name="plus" />
+			</button>
 		</AdminOnly>
 	{/snippet}
 

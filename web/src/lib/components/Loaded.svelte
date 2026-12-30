@@ -58,9 +58,9 @@
 	<div class="empty" bind:this={box}>
 		<p>{m.load_failed()}</p>
 		<p class="hint">{errorText(value.error)}</p>
-		<button class="btn" onclick={retry} {...pending(g.is('retry'))}
-			><Icon name="refresh-cw" busy={g.is('retry')} />{m.common_retry()}</button
-		>
+		<button class="btn" onclick={retry} {...pending(g.is('retry'))}>
+			<Icon name="refresh-cw" busy={g.is('retry')} />{m.common_retry()}
+		</button>
 	</div>
 {:else if empty}
 	<div class="empty">

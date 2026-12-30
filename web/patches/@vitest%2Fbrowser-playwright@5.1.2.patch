@@ -1,0 +1,38 @@
+diff --git a/dist/index.js b/dist/index.js
+index 08671d52813ae3435b09a60ac5bdac3c6867d117..86aadcc5fcb5c6f4f313646328868f6853cbb808 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1434,21 +1434,19 @@ class PlaywrightBrowserProvider {
+ 		return {
+ 			page,
+ 			context: this.contexts.get(sessionId),
+-			frame() {
+-				return new Promise((resolve, reject) => {
+-					const frame = page.frame("vitest-iframe");
+-					if (frame) {
+-						return resolve(frame);
++			// vitest#11876: by name, the client's frame list may still hold the previous file's
++			// iframe, detached. The DOM knows the one running: its src carries the file's id.
++			async frame() {
++				const iframes = await page.locator("iframe[data-vitest=\"true\"]").elementHandles();
++				for (const iframe of iframes) {
++					const src = await iframe.getAttribute("src") ?? "";
++					const id = URL.parse(src, page.url())?.searchParams.get("iframeId");
++					if (id && (id === this.testPath || id === "__vitest_all__" || this.testPath === undefined)) {
++						const frame = await iframe.contentFrame();
++						if (frame) return frame;
+ 					}
+-					const timeout = setTimeout(() => {
+-						const err = new Error(`Cannot find "vitest-iframe" on the page. This is a bug in Vitest, please report it.`);
+-						reject(err);
+-					}, 1e3).unref();
+-					page.on("frameattached", (frame) => {
+-						clearTimeout(timeout);
+-						resolve(frame);
+-					});
+-				});
++				}
++				throw new Error(`Cannot find the iframe of "${this.testPath}" on the page.`);
+ 			},
+ 			get iframe() {
+ 				return page.frameLocator("[data-vitest=\"true\"]");

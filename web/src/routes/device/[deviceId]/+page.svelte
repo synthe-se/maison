@@ -35,7 +35,9 @@
 	{#if device}
 		<PageHead back title={device.name}>
 			{#snippet sub()}
-				<span class:warn-text={!device.connected}>{device.connected ? m.device_online() : m.device_offline()}</span>{separator()}{about}
+				<span class={{ 'warn-text': !device.connected }}>{device.connected ? m.device_online() : m.device_offline()}</span>{separator()}{
+					about
+				}
 			{/snippet}
 		</PageHead>
 	{:else}

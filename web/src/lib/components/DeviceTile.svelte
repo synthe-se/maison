@@ -93,10 +93,7 @@
 		<div class="tile-head">
 			{#if ontoggle && on !== undefined}
 				<button
-					class="glyph gesture"
-					class:on={shown && !offline}
-					class:inflight={command?.target !== undefined}
-					class:slow={command?.slow}
+					class={['glyph gesture', { on: shown && !offline, inflight: command?.target !== undefined, slow: command?.slow }]}
 					aria-pressed={shown && !offline}
 					aria-label={name}
 					{...unavailable(offline && why)}
@@ -107,14 +104,14 @@
 			{:else if lead}
 				{@render lead()}
 			{:else}
-				<span class="glyph" class:on aria-hidden="true"><Icon name={icon ?? 'circle'} size={22} /></span>
+				<span class={['glyph', { on }]} aria-hidden="true"><Icon name={icon ?? 'circle'} size={22} /></span>
 			{/if}
-			<div class="text" class:linked={!!href}>
+			<div class={['text', { linked: !!href }]}>
 				<svelte:element this={`h${level}`} class="tile-title" id="{id}-name">
 					<!-- the link covers the name and the state line (::after): one big target -->
 					{#if href}<a class="tile-link" {href} aria-describedby={why}>{name}</a>{:else}{name}{/if}
 				</svelte:element>
-				<p class="tile-state" id={why} class:warn={warn || offline || command?.late}>
+				<p class={['tile-state', { warn: warn || offline || command?.late }]} id={why}>
 					{line}
 					{#if command?.late && ontoggle && on !== undefined && !offline}
 						{separator()}<button class="link-btn retry" onclick={() => ontoggle(!on)}>{m.common_retry()}</button>

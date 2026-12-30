@@ -17,9 +17,11 @@
 <Group
 	id="meross-title"
 	title={m.meross_title()}
-	fact={plugs.length
-		? facts(m.meross_plug_count({ count: list.data?.total ?? plugs.length }), m.meross_online_count({ count: online }))
-		: undefined}
+	fact={
+		plugs.length
+			? facts(m.meross_plug_count({ count: list.data?.total ?? plugs.length }), m.meross_online_count({ count: online }))
+			: undefined
+	}
 >
 	<Loaded value={list} empty={plugs.length === 0} emptyText={m.meross_none()} emptyHint={m.meross_none_hint()}>
 		<div class="tiles">

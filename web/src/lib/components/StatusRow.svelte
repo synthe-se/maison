@@ -13,7 +13,7 @@
 	let { icon, label, value, warn = false }: Props = $props();
 </script>
 
-<div class="fact-row" class:warn>
+<div class={['fact-row', { warn }]}>
 	<dt>
 		{#if icon}<Icon name={icon} />{/if}{label}
 	</dt>

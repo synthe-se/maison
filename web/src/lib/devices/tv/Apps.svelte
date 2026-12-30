@@ -12,10 +12,9 @@
 
 <div class="apps cluster" role="group" aria-label={m.android_tv_apps()}>
 	{#each box.shortcuts as app (app.package)}
-		{@const here = box.status?.currentApp === app.package}
+		{const here = $derived(box.status?.currentApp === app.package)}
 		<button
-			class="pill-btn"
-			class:on={here}
+			class={['pill-btn', { on: here }]}
 			aria-current={here ? 'true' : undefined}
 			{...gate(!box.reachable && `${id}-why`, box.apps.is())}
 			onclick={() => box.reachable && box.launch(app)}

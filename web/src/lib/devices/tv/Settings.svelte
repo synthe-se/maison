@@ -69,9 +69,7 @@
 		{/each}
 		<p class="form-error" id="{id}-error">{saving.error}</p>
 		<div class="actions">
-			<button class="btn primary" {...pending(saving.is())}>
-				<Icon name="save" busy={saving.is()} />{m.common_save()}
-			</button>
+			<button class="btn primary" {...pending(saving.is())}><Icon name="save" busy={saving.is()} />{m.common_save()}</button>
 		</div>
 	</form>
 	{@render children?.()}

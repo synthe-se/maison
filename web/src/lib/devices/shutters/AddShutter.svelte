@@ -73,9 +73,7 @@
 		<div class="actions end">
 			{#if pairing.is()}<span class="hint">{m.shutters_commissioning_elapsed({ seconds: elapsed.seconds })}</span>{/if}
 			<button type="button" class="btn" onclick={close}>{m.common_cancel()}</button>
-			<button class="btn primary" {...pending(pairing.is())}>
-				<Icon name="plus" busy={pairing.is()} />{m.action_pair()}
-			</button>
+			<button class="btn primary" {...pending(pairing.is())}><Icon name="plus" busy={pairing.is()} />{m.action_pair()}</button>
 		</div>
 	</form>
 </Sheet>

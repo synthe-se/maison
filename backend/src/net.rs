@@ -1,7 +1,12 @@
 //! The network, said once: every HTTP client is built here (always with timeouts), and
 //! every address a client may store for a LAN device is checked here.
 
-use std::{net::Ipv4Addr, time::Duration};
+use std::{net::Ipv4Addr, sync::Arc, time::Duration};
+
+use rustls::{
+    ClientConfig, ConfigBuilder, ServerConfig, WantsVerifier,
+    crypto::{CryptoProvider, aws_lc_rs},
+};
 
 use crate::error::{AppError, Refusal};
 use crate::util::refused;
@@ -175,6 +180,26 @@ pub fn address_key(value: &str) -> String {
         .filter(char::is_ascii_alphanumeric)
         .map(|c| c.to_ascii_lowercase())
         .collect()
+}
+
+/// The cryptography of every TLS session we configure ourselves: rustls's own default, the one
+/// reqwest uses too.
+pub fn tls_provider() -> Arc<CryptoProvider> {
+    Arc::new(aws_lc_rs::default_provider())
+}
+
+/// A TLS client's configuration, begun: our provider, the protocol versions rustls holds safe.
+pub fn tls_client() -> ConfigBuilder<ClientConfig, WantsVerifier> {
+    ClientConfig::builder_with_provider(tls_provider())
+        .with_safe_default_protocol_versions()
+        .expect("aws-lc speaks TLS 1.2 and 1.3")
+}
+
+/// A TLS server's configuration, begun like [`tls_client`].
+pub fn tls_server() -> ConfigBuilder<ServerConfig, WantsVerifier> {
+    ServerConfig::builder_with_provider(tls_provider())
+        .with_safe_default_protocol_versions()
+        .expect("aws-lc speaks TLS 1.2 and 1.3")
 }
 
 #[cfg(test)]

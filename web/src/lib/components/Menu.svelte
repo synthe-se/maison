@@ -44,15 +44,15 @@
 						{#if 'oncheck' in item}
 							<DropdownMenu.CheckboxItem class="menu-item" checked={item.checked} closeOnSelect={false} onCheckedChange={item.oncheck}>
 								{#snippet children({ checked })}
-									<span class="menu-box" aria-hidden="true"
-										>{#if checked}<Icon name="check" size={14} />{/if}</span
-									>{item.label}
+									<span class="menu-box" aria-hidden="true">
+										{#if checked}<Icon name="check" size={14} />{/if}
+									</span>{item.label}
 								{/snippet}
 							</DropdownMenu.CheckboxItem>
 						{:else}
-							<DropdownMenu.Item class="menu-item" onSelect={item.onselect}
-								>{#if item.icon}<Icon name={item.icon} />{/if}{item.label}</DropdownMenu.Item
-							>
+							<DropdownMenu.Item class="menu-item" onSelect={item.onselect}>
+								{#if item.icon}<Icon name={item.icon} />{/if}{item.label}
+							</DropdownMenu.Item>
 						{/if}
 					{/each}
 				</DropdownMenu.Group>

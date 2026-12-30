@@ -21,7 +21,7 @@
 	let { color, forecast = false, unsure = false, size = 'dot', current = false, children }: Props = $props();
 </script>
 
-<span class="swatch {size} {color ? TEMPO[color].key : 'none'}" class:forecast class:unsure class:current aria-hidden="true">
+<span class={[`swatch ${size} ${color ? TEMPO[color].key : 'none'}`, { forecast, unsure, current }]} aria-hidden="true">
 	{@render children?.()}
 </span>
 

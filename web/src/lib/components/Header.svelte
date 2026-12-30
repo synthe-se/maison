@@ -65,9 +65,7 @@
 						/>
 						<div class="row">
 							<a class="btn" href="/account" onclick={() => (open = false)}><Icon name="key" />{m.account_title()}</a>
-							<button class="btn" onclick={() => session.signOut()}>
-								<Icon name="log-out" />{m.auth_logout()}
-							</button>
+							<button class="btn" onclick={() => session.signOut()}><Icon name="log-out" />{m.auth_logout()}</button>
 						</div>
 					</Popover.Content>
 				</Popover.Portal>

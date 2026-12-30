@@ -18,7 +18,7 @@
 	const id = $props.id();
 </script>
 
-<section class="section stack roomy" class:tile aria-labelledby={id}>
+<section class={['section stack roomy', { tile }]} aria-labelledby={id}>
 	<svelte:element this={`h${level}`} class={level === 2 ? 'group-title line' : 'label line'} {id} tabindex="-1" bind:this={heading}>
 		{#if icon}<Icon name={icon} />{/if}{title}
 	</svelte:element>

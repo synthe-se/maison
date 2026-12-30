@@ -69,8 +69,10 @@
 							class="btn ghost"
 							id="rename-{k.id}"
 							aria-label={m.keys_rename_of({ name: keyName(k) })}
-							onclick={() => (renaming = k.id)}>{m.common_rename()}</button
+							onclick={() => (renaming = k.id)}
 						>
+							{m.common_rename()}
+						</button>
 						<ConfirmDialog
 							ghost
 							label={m.common_remove()}
@@ -88,8 +90,6 @@
 	</Loaded>
 	<div>
 		<!-- a stable button: its label says the wait, the focus stays on it -->
-		<button class="btn" {...pending(g.is('add'))} onclick={add}>
-			<Icon name="key" />{g.is('add') ? m.pk_waiting() : m.keys_add()}
-		</button>
+		<button class="btn" {...pending(g.is('add'))} onclick={add}><Icon name="key" />{g.is('add') ? m.pk_waiting() : m.keys_add()}</button>
 	</div>
 </Group>

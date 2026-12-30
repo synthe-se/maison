@@ -102,13 +102,13 @@ pub fn server_config(dir: &Path) -> Result<EdgeTls, String> {
             .map_err(|e| format!("{}: {e}", read(CA_FILE).display()))?;
     }
     let verifier = |roots: RootCertStore| {
-        WebPkiClientVerifier::builder(Arc::new(roots))
+        WebPkiClientVerifier::builder_with_provider(Arc::new(roots), crate::net::tls_provider())
             .build()
             .map_err(|e| format!("edge client verifier: {e}"))
     };
     let proxy = verifier(house)?;
     let verifier = verifier(roots)?;
-    let mut config = ServerConfig::builder()
+    let mut config = crate::net::tls_server()
         .with_client_cert_verifier(verifier)
         .with_single_cert(certs, key)
         .map_err(|e| format!("edge certificate: {e}"))?;
@@ -373,7 +373,7 @@ mod tests {
         for ca in CertificateDer::pem_file_iter(trust.join(CA_FILE)).unwrap() {
             roots.add(ca.unwrap()).unwrap();
         }
-        let builder = ClientConfig::builder().with_root_certificates(roots);
+        let builder = crate::net::tls_client().with_root_certificates(roots);
         let mut config = if let Some(proxy) = cert {
             let certs = CertificateDer::pem_file_iter(proxy.join(CLIENT_CERT_FILE))
                 .unwrap()

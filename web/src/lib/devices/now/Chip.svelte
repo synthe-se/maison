@@ -9,7 +9,7 @@
 </script>
 
 <li>
-	<button class="pill-btn now-chip" class:warn onclick={() => jump(to)}>
+	<button class={['pill-btn now-chip', { warn }]} onclick={() => jump(to)}>
 		{#if warn}<Icon name="triangle-alert" size={14} />{/if}{text}
 	</button>
 </li>

@@ -55,7 +55,7 @@
 	</div>
 
 	<!-- pointer-only shortcut to any color; the swatches above are the accessible way -->
-	<div class="wheel" class:off={!!why} aria-hidden="true">
+	<div class={['wheel', { off: !!why }]} aria-hidden="true">
 		<canvas bind:this={canvas} width="192" height="192" onclick={pick}></canvas>
 		{#if marker}<span class="marker" style:left="{marker.left * 100}%" style:top="{marker.top * 100}%"></span>{/if}
 	</div>

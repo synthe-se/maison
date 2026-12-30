@@ -18,7 +18,7 @@
 {#if plug.isOnline}
 	<Power id={plug.id}>
 		{#snippet children(w)}
-			{@const cost = redPeakCost(plug.isOn, w, price)}
+			{const cost = $derived(redPeakCost(plug.isOn, w, price))}
 			<PlugTile
 				id={plug.id}
 				name={plug.name}

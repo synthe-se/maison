@@ -7,4 +7,6 @@
 	let { paired }: { paired: boolean | undefined } = $props();
 </script>
 
-{#if paired}<span class="chip accent"><Icon name="zap" size={12} />{m.android_tv_paired()}</span>{/if}
+{#if paired}
+	<span class="chip accent"><Icon name="zap" size={12} />{m.android_tv_paired()}</span>
+{/if}

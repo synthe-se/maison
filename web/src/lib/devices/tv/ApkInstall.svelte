@@ -53,5 +53,4 @@
 	</div>
 {/if}
 
-<style>
-</style>
+<style></style>

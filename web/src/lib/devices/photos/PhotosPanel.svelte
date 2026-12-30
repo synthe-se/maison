@@ -31,7 +31,7 @@
 	<Loaded value={photos} empty={shown.length === 0} emptyText={m.photos_none()} emptyHint={m.photos_none_hint()}>
 		<ul class="grid plain-list">
 			{#each shown as photo, i (photo.id)}
-				{@const alt = m.photos_alt({ number: i + 1 })}
+				{const alt = $derived(m.photos_alt({ number: i + 1 }))}
 				<li>
 					<img src={photosApi.src(photo.id)} {alt} loading="lazy" />
 					<ConfirmDialog

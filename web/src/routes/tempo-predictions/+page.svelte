@@ -32,10 +32,10 @@
 
 		<Loaded value={forecast}>
 			{#if data}
-				{@const s = data.stock}
+				{const s = $derived(data.stock)}
 				<Group id="tempo-season-title" title={m.tempo_season({ season: s.season })}>
 					{#each TEMPO_COLORS as c (c)}
-						{@const count = s[TEMPO[c].key]}
+						{const count = $derived(s[TEMPO[c].key])}
 						<div class="stock stack tight">
 							<div class="stock-head">
 								<Swatch color={c} />
@@ -58,7 +58,9 @@
 			<p class="hint measure">{m.tempo_unofficial_text()}</p>
 			{#if backtest?.horizons.length}
 				<table class="scores figures">
-					<caption class="caption">{m.tempo_reliability_title()}</caption>
+					<caption class="caption">
+						{m.tempo_reliability_title()}
+					</caption>
 					<thead>
 						<tr>
 							<th scope="col">{m.tempo_horizon()}</th>

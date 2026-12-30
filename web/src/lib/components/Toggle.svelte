@@ -22,7 +22,7 @@
 </script>
 
 <div class="toggle">
-	<label for={id} class:sr-only={hideLabel}>{label}</label>
+	<label for={id} class={{ 'sr-only': hideLabel }}>{label}</label>
 	<!-- controlled: the switch shows what the device says, a press only asks -->
 	<Switch.Root
 		{id}

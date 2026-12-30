@@ -32,7 +32,7 @@
 		<Key k="mute" fire={keys.mute} pressed={volume?.muted} {reason} />
 	</div>
 	{#if volume && set}
-		{@const v = volume}
+		{const v = $derived(volume)}
 		<Range
 			label={m.tv_volume()}
 			hideLabel

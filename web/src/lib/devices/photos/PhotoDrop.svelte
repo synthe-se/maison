@@ -68,8 +68,7 @@
 	/>
 {:else}
 	<div
-		class="drop"
-		class:over
+		class={['drop', { over }]}
 		role="group"
 		aria-labelledby="{id}-hint"
 		ondragover={(e) => {

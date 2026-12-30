@@ -92,17 +92,17 @@
 							<Icon name={iconOf(s)} busy={g.is(s.id)} />{s.name}
 						</button>
 						{#if session.admin && managing}
-							<button class="icon-btn" aria-label={m.scenes_edit({ name: s.name })} onclick={(e) => edit(s, false, e)}
-								><Icon name="pencil" /></button
-							>
+							<button class="icon-btn" aria-label={m.scenes_edit({ name: s.name })} onclick={(e) => edit(s, false, e)}>
+								<Icon name="pencil" />
+							</button>
 						{/if}
 					</li>
 				{/each}
 				{#if session.admin}
 					<li class="line tight">
-						<button class="btn ghost scene" aria-haspopup="dialog" onclick={(e) => edit(blank(), true, e)}
-							><Icon name="plus" />{m.scenes_add()}</button
-						>
+						<button class="btn ghost scene" aria-haspopup="dialog" onclick={(e) => edit(blank(), true, e)}>
+							<Icon name="plus" />{m.scenes_add()}
+						</button>
 					</li>
 				{/if}
 			</ul>
@@ -112,9 +112,9 @@
 
 {#snippet manage()}
 	<!-- the edit buttons only when asked: one row of scenes otherwise -->
-	<button class="icon-btn" aria-label={m.scenes_manage()} aria-pressed={managing} onclick={() => (managing = !managing)}
-		><Icon name="pencil" /></button
-	>
+	<button class="icon-btn" aria-label={m.scenes_manage()} aria-pressed={managing} onclick={() => (managing = !managing)}>
+		<Icon name="pencil" />
+	</button>
 {/snippet}
 
 <Sheet

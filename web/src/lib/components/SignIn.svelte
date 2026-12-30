@@ -37,7 +37,9 @@
 				<p class="form-error" role="alert">{g.error}</p>
 				<p class="hint aside">{m.pk_no_key()}</p>
 			{/if}
-			<div><button class="btn ghost" onclick={() => (pairing = true)}><Icon name="tv" />{m.screen_pair_button()}</button></div>
+			<div>
+				<button class="btn ghost" onclick={() => (pairing = true)}><Icon name="tv" />{m.screen_pair_button()}</button>
+			</div>
 		</Door>
 	{/if}
 </AuthShell>

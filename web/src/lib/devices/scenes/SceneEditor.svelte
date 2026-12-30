@@ -139,9 +139,7 @@
 		{/if}
 		<span class="grow"></span>
 		<button type="button" class="btn" onclick={oncancel}>{m.common_cancel()}</button>
-		<button type="submit" class="btn primary" {...pending(saving.is())}>
-			<Icon name="save" busy={saving.is()} />{m.common_save()}
-		</button>
+		<button type="submit" class="btn primary" {...pending(saving.is())}><Icon name="save" busy={saving.is()} />{m.common_save()}</button>
 	</div>
 </form>
 

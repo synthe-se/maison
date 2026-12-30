@@ -62,7 +62,9 @@
 	}
 </script>
 
-{#snippet done()}<p class="done" aria-hidden="true"><Icon name="check" size={28} /></p>{/snippet}
+{#snippet done()}
+	<p class="done" aria-hidden="true"><Icon name="check" size={28} /></p>
+{/snippet}
 
 <AuthShell>
 	<Door

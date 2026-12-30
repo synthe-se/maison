@@ -72,7 +72,8 @@
 				checked={s?.power ?? false}
 				busy={g.is('power')}
 				onchange={(on) =>
-					g.run(() => fountainApi.power(id, on), reread(prefix, on ? m.fountain_fountain_on() : m.fountain_fountain_off()), 'power')}
+					g.run(() => fountainApi.power(id, on), reread(prefix, on ? m.fountain_fountain_on() : m.fountain_fountain_off()), 'power')
+				}
 			/>
 			<SettingRow
 				icon="sun"
@@ -122,5 +123,4 @@
 	</Section>
 </Loaded>
 
-<style>
-</style>
+<style></style>

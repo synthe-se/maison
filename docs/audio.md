@@ -163,7 +163,7 @@ fixes the hardware:
 **The way.** Phase 1 with shairport-sync (a known reference, traffic to compare with), then
 openairplay2 and shairplay-rust on the same bench against the Mac and an iPhone: video in
 sync, pause, volume, wake after standby. If one holds, `maison-audio` is built on it, forked
-under uplg like `ashv2` and `ezsp`, and completed (ALAC, persistent pairing); FairPlay is never
+under uplg like `ezsp` and `rbroadlink`, and completed (ALAC, persistent pairing); FairPlay is never
 rewritten here. If none holds, shairport-sync stays and `maison-audio` only orchestrates.
 
 ## Variant: a thin ESP32 next to the speakers

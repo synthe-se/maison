@@ -64,8 +64,7 @@
 
 <button
 	type="button"
-	class="key {size}"
-	class:down
+	class={[`key ${size}`, { down }]}
 	aria-label={label}
 	aria-pressed={pressed}
 	title={label}

@@ -43,9 +43,11 @@
 	{/if}
 
 	{#if data.tariffs}
-		{@const t = data.tariffs}
+		{const t = $derived(data.tariffs)}
 		<table class="figures">
-			<caption class="sr-only">{m.tempo_prices_title()}</caption>
+			<caption class="sr-only">
+				{m.tempo_prices_title()}
+			</caption>
 			<thead>
 				<tr>
 					<td></td>
@@ -56,7 +58,9 @@
 			<tbody>
 				{#each TEMPO_COLORS as c (c)}
 					<tr>
-						<th scope="row"><span class="line inline"><Swatch color={c} />{TEMPO[c].name()}</span></th>
+						<th scope="row">
+							<span class="line inline"><Swatch color={c} />{TEMPO[c].name()}</span>
+						</th>
 						<td>{price(tariffOf(t, c).offPeak)}</td>
 						<td>{price(tariffOf(t, c).peak)}</td>
 					</tr>

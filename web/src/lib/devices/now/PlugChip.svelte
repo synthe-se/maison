@@ -14,7 +14,7 @@
 {#if plug.isOnline}
 	<Power id={plug.id}>
 		{#snippet children(w)}
-			{@const cost = redPeakCost(plug.isOn, w, price)}
+			{const cost = $derived(redPeakCost(plug.isOn, w, price))}
 			{#if cost}<Chip text={m.now_red_peak({ name: plug.name, cost })} to="meross-title" warn />{/if}
 		{/snippet}
 	</Power>

@@ -96,8 +96,8 @@
 	<Loaded value={list} empty={rows.length === 0} emptyText={m.meal_plan_no_meals()} emptyHint={m.meal_plan_no_meals_description()}>
 		<ul class="plain-list" aria-busy={g.is()}>
 			{#each rows as { meal, index } (index)}
-				{@const time = hhmm(meal.time)}
-				<li class="meal" class:off={meal.status === 'Disabled'}>
+				{const time = $derived(hhmm(meal.time))}
+				<li class={['meal', { off: meal.status === 'Disabled' }]}>
 					<span class="time">{time}</span>
 					<div class="what">
 						<span>{m.feeder_portion({ count: meal.portion })}</span>

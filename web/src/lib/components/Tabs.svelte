@@ -24,9 +24,9 @@
 >
 	<Tabs.List class="tabs-list">
 		{#each tabs as t (t.value)}
-			<Tabs.Trigger value={t.value} class="tabs-trigger"
-				>{#if t.icon}<Icon name={t.icon} />{/if}{t.label}</Tabs.Trigger
-			>
+			<Tabs.Trigger value={t.value} class="tabs-trigger">
+				{#if t.icon}<Icon name={t.icon} />{/if}{t.label}
+			</Tabs.Trigger>
 		{/each}
 	</Tabs.List>
 	{#each tabs as t (t.value)}

@@ -102,7 +102,7 @@
 				autocomplete="off"
 			/>
 			{#if existing}
-				{@const who = existing}
+				{const who = $derived(existing)}
 				<!-- the name is someone's: their access back (a new passkey for them), or another name -->
 				<div class="actions">
 					<button class="btn primary" type="button" {...pending(g.is('invite'))} onclick={() => invite(who.id)}>

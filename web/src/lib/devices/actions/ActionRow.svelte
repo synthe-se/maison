@@ -97,7 +97,12 @@
 
 	{#if action.action === 'nabaztag'}
 		<NabaztagFields {action} {onchange} />
-	{:else if action.action === 'zigbee_power' || action.action === 'zigbee_brightness' || action.action === 'hue_power' || action.action === 'hue_brightness'}
+	{:else if
+		action.action === 'zigbee_power' ||
+		action.action === 'zigbee_brightness' ||
+		action.action === 'hue_power' ||
+		action.action === 'hue_brightness'
+	}
 		<LampFields {action} {sources} {onchange} />
 	{:else if action.action === 'cover'}
 		<div class="field-grid">

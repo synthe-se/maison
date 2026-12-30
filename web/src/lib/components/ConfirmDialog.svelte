@@ -47,14 +47,16 @@
 
 <AlertDialog.Root bind:open>
 	<!-- busy, it keeps the focus (never disabled under the finger) and does not open again -->
-	{#if label}<AlertDialog.Trigger
+	{#if label}
+		<AlertDialog.Trigger
 			class={['btn', danger && 'danger', ghost && 'ghost']}
 			aria-label={ariaLabel}
 			{...pending(busy)}
 			onclick={(e: MouseEvent) => busy && e.preventDefault()}
 		>
 			{#if busy || icon}<Icon name={icon ?? 'loader-circle'} {busy} />{/if}{label}
-		</AlertDialog.Trigger>{/if}
+		</AlertDialog.Trigger>
+	{/if}
 	<AlertDialog.Portal>
 		<AlertDialog.Overlay class="overlay" />
 		<AlertDialog.Content
@@ -74,8 +76,10 @@
 						onclick={() => {
 							open = false;
 							onconfirm();
-						}}>{action}</AlertDialog.Action
+						}}
 					>
+						{action}
+					</AlertDialog.Action>
 				</div>
 			</div>
 		</AlertDialog.Content>

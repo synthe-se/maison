@@ -208,8 +208,11 @@ Runtime state lives at the repo root (gitignored): `devices.json`, `meross-devic
   welcome; `cargo fmt` (it reads the edition from the manifest), never `rustfmt` by hand.
 - SvelteKit 3: imports are `#lib/...` with the file extension (`bun scripts/imports.fix.ts`);
   public build-time values come from `src/env.ts` (`defineEnvVars`) via `$app/env/public`;
-  TypeScript 6 (7 is the native port: SvelteKit's sync needs the JS API it dropped). No service worker on purpose (`legacy.ts`
-  unregisters the old one). Vitest 5: `src/test-setup.ts` sets what `$app/env/public` reads outside Kit's dev server; `getByText` and `toHaveTextContent` are exact by default.
+  TypeScript 7 (the native port) checks `.svelte` files through `@sveltejs/ts-content-mapper`
+  (`contentMappers` in `web/tsconfig.json`). No service worker on purpose (`legacy.ts`
+  unregisters the old one). Vitest 5: `src/test-setup.ts` sets what `$app/env/public` reads outside Kit's dev server; `getByText` and `toHaveTextContent` are exact by default. `web/patches/` holds the one patched package,
+  `@vitest/browser-playwright` (« Frame was detached » on a file's first click, vitest#11876): a new
+  version of it wants the patch made again, or dropped once fixed upstream.
 
 ## Commands
 
@@ -287,13 +290,14 @@ cd box/launcher && ./gradlew lintDebug testDebugUnitTest assembleDebug    # the 
 
 ### Zigbee (`zigbee/`)
 
-- Dongle: Sonoff Dongle Lite MG21, EmberZNet 7.4.x = **EZSP v13**. `ashv2` and `ezsp` are uplg
-  forks (`main` = upstream PaulmannLighting + fixes; `legacy-*` branches keep the old
-  lineage), pinned by `rev`, `ezsp` through `[patch.crates-io]` so ashv2's internal dep
-  resolves to it too. Fork patches: ASH transmitter deadlock, frame-number reset after RST,
-  retransmission and dedupe; `importTransientKey` without the SecManContext prefix below v14;
-  response routing never blocked on a full callback channel. On EZSP ≥ 14 firmware the
-  importTransientKey patch can go.
+- Dongle: Sonoff Dongle Lite MG21, EmberZNet 7.4.x = **EZSP v13**. `ashv2` is crates.io's (its
+  22.x rewrite took in what our fork fixed). `ezsp` is the uplg fork (`rebased-<version>` =
+  upstream PaulmannLighting + fixes; `legacy-*` branches keep the old lineage), pinned by `rev`
+  through `[patch.crates-io]` so ashv2's internal dep resolves to it too. Fork patches:
+  `importTransientKey` without the SecManContext prefix below v14 (can go on EZSP ≥ 14
+  firmware); response routing never blocked on a full callback channel.
+- An NCP that resets, or a frame unacknowledged after two retries, ends the ASH session: the
+  next command (a chore's, at the latest) fails as a transport error and the driver rebuilds.
 - `ZIGBEE_*` are read once into `Config::zigbee` (`zigbee/config.rs`); a value that does not
   parse is logged and its default used. The protocol version comes from
   `ZIGBEE_EZSP_PROTOCOL_VERSION` (default 13); on a mismatch the pipeline is rebuilt once
@@ -357,7 +361,12 @@ cd box/launcher && ./gradlew lintDebug testDebugUnitTest assembleDebug    # the 
 - **ADB** natively (`adb.rs`, no `adb` binary): the 20-byte auth token is already a SHA-1
   digest and must be signed **pre-hashed** (`sign_prehash`); hashing again makes the box
   re-prompt forever. Key in `adb-key` (0600), one on-screen approval ever. ADB keeps CEC, box
-  state and APK sideloading (`sync:` then `pm install -r`).
+  state and APK sideloading (`sync:` then `pm install -r`). A `dumpsys` is piped to a `grep`
+  that reads it all, never `grep -m1` nor `head`: a pipe closed early has the box log a
+  « Broken pipe » with its stack at each read.
+  Keys go by `abb_exec:` when the box's banner offers it (~11 ms, no process started; it answers
+  nothing, a wrong key included), by the shell's `input` else. An Android without Google's TV
+  services (the Synthbox, our own ROM) refuses port 6466: `pairable` is false, pairing not offered.
 - The box is cleared and runs our home ([docs/box.md](docs/box.md)). A package's disabled state
   reaches the disk seconds later: a reboot right after brings it back. `com.droidlogic`
   re-enables katniss, tvrecommendations and tts at boot, so those are removed for user 0.

@@ -6,9 +6,9 @@
 	let { color, share }: { color: TempoColor; share: number } = $props();
 </script>
 
-<span class="bar" aria-hidden="true"
-	><span style:width="{Math.min(1, Math.max(0, share)) * 100}%" style:background={TEMPO[color].token}></span></span
->
+<span class="bar" aria-hidden="true">
+	<span style:width="{Math.min(1, Math.max(0, share)) * 100}%" style:background={TEMPO[color].token}></span>
+</span>
 
 <style>
 	.bar {

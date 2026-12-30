@@ -51,7 +51,7 @@ use tokio_rustls::{
     TlsConnector,
     client::TlsStream,
     rustls::{
-        ClientConfig, DigitallySignedStruct, SignatureScheme,
+        DigitallySignedStruct, SignatureScheme,
         client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
         crypto::WebPkiSupportedAlgorithms,
         pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime},
@@ -465,6 +465,20 @@ impl ServerCertVerifier for TelevisionCert {
     }
 }
 
+/// Whether something listens for Remote v2 on `host`: `Some(false)` when the box is there and
+/// refuses the port (an Android without Google's service), `None` when it does not answer.
+pub async fn listening(host: &str) -> Option<bool> {
+    listening_on(host, REMOTE_PORT).await
+}
+
+async fn listening_on(host: &str, port: u16) -> Option<bool> {
+    match timeout(CONNECT_TIMEOUT, TcpStream::connect((host, port))).await {
+        Ok(Ok(_)) => Some(true),
+        Ok(Err(error)) if error.kind() == std::io::ErrorKind::ConnectionRefused => Some(false),
+        _ => None,
+    }
+}
+
 /// A TLS session to the TV at `host:port` (its certificate `pinned` when given), and the
 /// fingerprint of the certificate it presented.
 async fn connect_tls(
@@ -473,7 +487,7 @@ async fn connect_tls(
     identity: &Identity,
     pinned: Option<Fingerprint>,
 ) -> Result<(TlsStream<TcpStream>, Fingerprint), AppError> {
-    let config = ClientConfig::builder()
+    let config = crate::net::tls_client()
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(TelevisionCert::new(pinned)))
         .with_client_auth_cert(vec![identity.certificate.clone()], identity.key())
@@ -1104,10 +1118,18 @@ mod tests {
         assert!(!session.is_open());
     }
 
+    #[tokio::test]
+    async fn a_box_without_the_service_refuses_the_port() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert_eq!(listening_on("127.0.0.1", port).await, Some(true));
+        drop(listener);
+        assert_eq!(listening_on("127.0.0.1", port).await, Some(false));
+    }
+
     /// A local TLS server standing in for the TV, presenting `certificate`.
     async fn tv_stub(certificate: rcgen::CertifiedKey<rcgen::KeyPair>) -> u16 {
-        use tokio_rustls::rustls::ServerConfig;
-        let config = ServerConfig::builder()
+        let config = crate::net::tls_server()
             .with_no_client_auth()
             .with_single_cert(
                 vec![certificate.cert.der().clone()],

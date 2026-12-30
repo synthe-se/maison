@@ -138,7 +138,9 @@
 	<!-- Page Up / Page Down need the table to hold focus (APG date picker) -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 	<table tabindex="0" {onkeydown} aria-keyshortcuts="PageUp PageDown Shift+PageUp Shift+PageDown" aria-describedby="tempo-calendar-info">
-		<caption class="caption">{caption(month)}</caption>
+		<caption class="caption">
+			{caption(month)}
+		</caption>
 		<thead>
 			<tr>
 				{#each weekdays as w (w.long)}<th scope="col" abbr={w.long}>{w.short}</th>{/each}
@@ -149,8 +151,8 @@
 				<tr>
 					{#each week as iso, j (iso ?? `pad-${j}`)}
 						{#if iso}
-							{@const d = byDate.get(iso)}
-							{@const isToday = iso === todayIso}
+							{const d = $derived(byDate.get(iso))}
+							{const isToday = $derived(iso === todayIso)}
 							<td aria-current={isToday ? 'date' : undefined}>
 								<Swatch
 									color={d?.color}

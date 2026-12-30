@@ -161,7 +161,7 @@
 </script>
 
 <div class="range stack">
-	<div class="between" class:sr-only={hideLabel}>
+	<div class={['between', { 'sr-only': hideLabel }]}>
 		<span id="{id}-label">{label}</span>
 		<output for="{id}-thumb" class="value">{valueText(draft)}</output>
 	</div>

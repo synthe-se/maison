@@ -417,7 +417,7 @@ fn rasterise<'t>(
     w: u32,
     h: u32,
 ) -> Result<Texture<'t>, Error> {
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default())?;
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())?;
     let mut pm = Pixmap::new(w, h).ok_or("a picture of no size")?;
     let size = tree.size();
     resvg::render(
@@ -496,7 +496,7 @@ pub fn rasterise_icon(markup: &str, size: u32) -> Result<Pixmap, Error> {
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{markup}</svg>"##
     );
-    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())?;
+    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default(), &usvg::Resolvers::default())?;
     let mut pm = Pixmap::new(size, size).ok_or("an icon of no size")?;
     let s = size as f32 / 24.0;
     resvg::render(&tree, Transform::from_scale(s, s), &mut pm.as_mut());

@@ -76,12 +76,15 @@
 <Door title={m.screen_pair_title()}>
 	{#if failure}
 		<p class="form-error" role="alert">{failure}</p>
-		<div><button class="btn primary big" onclick={() => void start()}><Icon name="refresh-cw" />{m.screen_pair_again()}</button></div>
+		<div>
+			<button class="btn primary big" onclick={() => void start()}><Icon name="refresh-cw" />{m.screen_pair_again()}</button>
+		</div>
 	{:else if expired}
 		<p class="lead" role="status">{m.screen_pair_expired()}</p>
 		<div>
-			<button id="pair-again" class="btn primary big" onclick={() => void start()}><Icon name="refresh-cw" />{m.screen_pair_again()}</button
-			>
+			<button id="pair-again" class="btn primary big" onclick={() => void start()}>
+				<Icon name="refresh-cw" />{m.screen_pair_again()}
+			</button>
 		</div>
 	{:else if pairing}
 		<p class="lead">{m.screen_pair_intro()}</p>
@@ -93,7 +96,9 @@
 		<p class="muted">{m.common_loading()}</p>
 	{/if}
 	{#if onback}
-		<div><button class="btn ghost" onclick={onback}><Icon name="arrow-left" />{m.screen_pair_back()}</button></div>
+		<div>
+			<button class="btn ghost" onclick={onback}><Icon name="arrow-left" />{m.screen_pair_back()}</button>
+		</div>
 	{/if}
 </Door>
 

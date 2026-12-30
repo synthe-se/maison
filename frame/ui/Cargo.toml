@@ -2,7 +2,7 @@
 name = "maison-frame-ui"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100.0"
+rust-version = "1.101.0"
 description = "Maison on the wall frame, drawn natively (SDL3, GLES 2 on KMS): no WebView"
 publish = false
 
@@ -14,34 +14,36 @@ maison-api = { path = "../../api" }
 frame-tools = { path = "../../../frame-kernel/tools" }
 # SDL from its latest sources, linked in (trixie's libSDL3 is older: never loaded in its place);
 # SDL itself opens the system's DRM, GBM, EGL and GLES libraries at run time
-sdl3 = { version = "0.22.1", features = ["build-from-source-static", "ttf"] }
+sdl3 = { version = "0.24.0", features = ["build-from-source-static", "ttf"] }
 # SDL_ttf from its sources with its own FreeType, HarfBuzz and PlutoSVG, linked in: nothing of
 # the system's text stack (the feature reaches sdl3's own dependency, `^0.7.1`, the same crate).
 # `=`: a sys crate's version carries the C library it vendors (`0.7.1+SDL-ttf-3.2.2`), so the
 # SDL_ttf linked in changes only when chosen here, never by a `cargo update`
-sdl3-ttf-sys = { version = "=0.7.1", features = ["build-static-vendored"] }
-# HTTP without an async runtime: rustls (ring) and the webpki roots, gzip
-ureq = "3.5.2"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+sdl3-ttf-sys = { version = "=0.7.3", features = ["build-static-vendored"] }
+# HTTP without an async runtime: rustls (ring) and the webpki roots, gzip. Held below 3.6, whose
+# `rustls` feature brings aws-lc (C and assembly to cross-build for the frame) in ring's place:
+# frame-tools (frame-kernel) asks ureq's default features, so both move together or not at all
+ureq = "~3.5.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 # the house's clock (Tempo's hours, the shutters' times): maison_api's HOUSE_TZ and its Tz
-jiff = "1.0.2"
+jiff = "1.1.1"
 # the web app's icons (lucide SVG) and the anti-aliased shapes, rasterised once into textures
-resvg = { version = "0.50.0", default-features = false }
+resvg = { version = "0.51.0", default-features = false }
 
 # the family's photos read off the drawing thread: JPEG in pure Rust, nothing of the system's
-zune-jpeg = "0.5.15"
-zune-core = "0.5.3"
+zune-jpeg = "0.5.19"
+zune-core = "0.5.6"
 
 # the frame's SDL has KMS and no window system: SDL's build refuses that unless told
 [target.'cfg(all(target_os = "linux", target_arch = "arm"))'.dependencies]
-sdl3-sys = { version = "=0.7.3", features = ["sdl-unix-console-build"] }
+sdl3-sys = { version = "=0.7.4", features = ["sdl-unix-console-build"] }
 
 [build-dependencies]
 # the web app's WOFF2 fonts into TrueType, its variable faces instanced at the weights the type
 # scale draws (SDL_ttf has no variation API); pure Rust, no zlib
 allsorts = { version = "0.17.0", default-features = false, features = ["flate2_rust"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 [profile.release]
 lto = "fat"

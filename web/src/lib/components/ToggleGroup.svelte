@@ -31,14 +31,14 @@
 </script>
 
 <div class="choices stack">
-	<span class="label" class:sr-only={props.hideLabel} id="{id}-label">{props.label}</span>
+	<span class={['label', { 'sr-only': props.hideLabel }]} id="{id}-label">{props.label}</span>
 	{#if props.type === 'single'}
-		{@const p = props}
+		{const p = $derived(props)}
 		<ToggleGroup.Root type="single" {...root} bind:value={() => p.value ?? '', (v) => v && !locked && p.onchange(v as T)}>
 			{@render items()}
 		</ToggleGroup.Root>
 	{:else}
-		{@const p = props}
+		{const p = $derived(props)}
 		<ToggleGroup.Root type="multiple" {...root} bind:value={() => p.value, (v) => !locked && p.onchange(v as T[])}>
 			{@render items()}
 		</ToggleGroup.Root>

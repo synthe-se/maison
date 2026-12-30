@@ -46,7 +46,7 @@
 		<p class="hint">{m.box_clean_count({ cut, total: packages.length })}</p>
 		<ul>
 			{#each whys as why (why)}
-				{@const inGroup = packages.filter((p) => p.why === why)}
+				{const inGroup = $derived(packages.filter((p) => p.why === why))}
 				<li>
 					<span>{WHY[why]()}</span>
 					<span class="hint">{m.box_clean_group({ cut: inGroup.filter((p) => p.state === 'cleaned').length, total: inGroup.length })}</span>

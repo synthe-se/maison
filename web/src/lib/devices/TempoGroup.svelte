@@ -14,6 +14,8 @@
 
 <Group id="tempo-title" title={m.nav_tempo()}>
 	<Loaded value={tempo} skeletons={1}>
-		{#if tempo.data}<div class="tiles"><TempoNow data={tempo.data} /></div>{/if}
+		{#if tempo.data}
+			<div class="tiles"><TempoNow data={tempo.data} /></div>
+		{/if}
 	</Loaded>
 </Group>

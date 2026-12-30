@@ -26,7 +26,7 @@
 		onchange={(lamp) => onchange({ ...action, lamp })}
 	/>
 	{#if action.action === 'zigbee_power' || action.action === 'hue_power'}
-		{@const a = action}
+		{const a = $derived(action)}
 		<Select
 			label={m.action_fields_state()}
 			value={a.state}
@@ -36,7 +36,7 @@
 	{/if}
 </div>
 {#if action.action === 'zigbee_brightness' || action.action === 'hue_brightness'}
-	{@const a = action}
+	{const a = $derived(action)}
 	<Range
 		label={m.lamps_brightness()}
 		value={a.brightness}
@@ -47,5 +47,4 @@
 	/>
 {/if}
 
-<style>
-</style>
+<style></style>

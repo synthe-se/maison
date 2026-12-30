@@ -2,7 +2,7 @@
 name = "maison-frame-tools"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100.0"
+rust-version = "1.101.0"
 description = "Maison's own on the frame: maison-setup, the page of the frame's own Wi-Fi. The frame's tools (its updates, its Wi-Fi's service, its power key) are frame-kernel's"
 publish = false
 
@@ -10,7 +10,7 @@ publish = false
 # the frame's Wi-Fi: where its network is kept and what a name and a password may be, said once
 # (synthe-se/frame-kernel, checked out beside this repository)
 frame-tools = { path = "../../../frame-kernel/tools" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 [profile.release]
 lto = "fat"

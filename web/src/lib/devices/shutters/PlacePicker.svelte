@@ -103,8 +103,13 @@
 			invalid={!!finder.error}
 		/>
 		<p class="hint" id="{id}-status" aria-busy={searching || g.is()}>
-			{#if searching}{m.place_searching()}{:else if finder.error}<span class="warn-text">{finder.error}</span
-				>{:else if results && !results.length}{m.place_none()}{/if}
+			{#if searching}
+				{m.place_searching()}
+			{:else if finder.error}
+				<span class="warn-text">{finder.error}</span>
+			{:else if results && !results.length}
+				{m.place_none()}
+			{/if}
 		</p>
 	{/if}
 </div>

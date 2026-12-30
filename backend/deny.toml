@@ -1,5 +1,5 @@
 # cargo deny check: what the backend may depend on. No GPL of any version,
-# crates from crates.io plus the uplg forks pinned by `rev` in Cargo.toml (ashv2, ezsp,
+# crates from crates.io plus the uplg forks pinned by `rev` in Cargo.toml (ezsp, rbroadlink,
 # rust-async-tuyapi), advisories from RustSec. `cargo deny --manifest-path backend/Cargo.toml
 # check`; offline (`--offline`: the advisory database cargo-deny last fetched), one target at a
 # time (`-t arm-unknown-linux-musleabihf`): `cargo metadata` would otherwise want crates only
@@ -13,12 +13,6 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
-ignore = [
-    # rsa: the Marvin timing side channel, no fixed release yet. Used only to sign the ADB and
-    # Android TV Remote v2 handshakes with our own keys, on the LAN: nobody times our
-    # decryptions (we never decrypt with it).
-    { id = "RUSTSEC-2023-0071", reason = "rsa signs the box's ADB and TLS handshakes only; no decryption oracle" },
-]
 # (gcc 0.3, RUSTSEC-2025-0121, in Cargo.lock through get_if_addrs-sys, is built for neither
 # target above: cargo deny does not meet it.)
 
@@ -52,10 +46,7 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = [
-    "https://github.com/uplg/ashv2",
     "https://github.com/uplg/ezsp",
     "https://github.com/uplg/rust-async-tuyapi",
     "https://github.com/uplg/rbroadlink",
-    # kanidm's own main, pinned by rev until its next release (rsa 0.10.0: Cargo.toml)
-    "https://github.com/kanidm/crypto-glue",
 ]

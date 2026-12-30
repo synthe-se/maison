@@ -86,8 +86,10 @@
 
 <nav class="skip" aria-label={m.skip_to_content()}><a href="#main">{m.skip_to_content()}</a></nav>
 {#if session.status === 'signed_in'}<Header />{/if}
-{#if sunFrom}{#key sunFrom}<SunTheme house={sunFrom === 'house'} />{/key}{/if}
-<main id="main" class:page={session.status === 'signed_in'} tabindex="-1">
+{#if sunFrom}
+	{#key sunFrom}<SunTheme house={sunFrom === 'house'} />{/key}
+{/if}
+<main id="main" class={{ page: session.status === 'signed_in' }} tabindex="-1">
 	{#if session.status === 'loading'}
 		<p class="muted loading">{m.common_loading()}</p>
 	{:else if session.status === 'unreachable'}
@@ -104,7 +106,9 @@
 			{:else}
 				<Door title={m.screen_revoked_title()}>
 					<p class="lead">{m.screen_revoked_body()}</p>
-					<div><button class="btn primary big" onclick={() => (repairing = true)}><Icon name="tv" />{m.screen_pair_retry()}</button></div>
+					<div>
+						<button class="btn primary big" onclick={() => (repairing = true)}><Icon name="tv" />{m.screen_pair_retry()}</button>
+					</div>
 				</Door>
 			{/if}
 		</AuthShell>

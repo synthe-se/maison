@@ -47,7 +47,7 @@
 						state={!s.reachable ? unreachableSince(null) : s.config.tempoEnabled ? m.nabaztag_reachable_synced() : m.nabaztag_reachable()}
 					>
 						{#snippet end(why)}
-							{@const off = !s.reachable && why}
+							{const off = $derived(!s.reachable && why)}
 							<button class="btn" {...gate(off, taichi.is())} onclick={() => s.reachable && dance()}>
 								<Icon name="rabbit" busy={taichi.is()} />{m.nabaztag_taichi()}
 							</button>

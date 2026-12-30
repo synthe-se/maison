@@ -16,5 +16,4 @@
 	<p class="hint line"><Icon name="lock" size={14} />{reason ?? m.code_forbidden()}</p>
 {/if}
 
-<style>
-</style>
+<style></style>

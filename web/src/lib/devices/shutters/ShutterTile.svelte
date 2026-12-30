@@ -72,15 +72,14 @@
 
 <DeviceTile name={c.name} icon="blinds" state={describe(c)} warn={!c.online} on={c.online && (c.openPercent ?? 0) > 0}>
 	{#snippet children(why)}
-		{@const off = !c.online && why}
+		{const off = $derived(!c.online && why)}
 		<div class="btn-row">
 			<button class="btn" {...gate(off, g.is('move'))} onclick={() => c.online && act(() => shuttersApi.open(c.id))}>
 				<Icon name="arrow-up" /><span class="btn-text">{m.shutters_open_action()}</span>
 			</button>
 			<!-- Stop always goes, even while another order travels -->
 			<button
-				class="btn"
-				class:primary={moving(c)}
+				class={['btn', { primary: moving(c) }]}
 				{...unavailable(off)}
 				onclick={() => c.online && act(() => shuttersApi.stop(c.id), CONFIRM)}
 			>
@@ -93,7 +92,7 @@
 
 		{#if next}
 			<!-- the next scheduled move, and skipping it once (or the undo) -->
-			<p class="next hint" class:skipped={next.skipped}>
+			<p class={['next hint', { skipped: next.skipped }]}>
 				<span>{nextMove(c)}</span>{separator()}
 				<button class="link-btn" {...pending(g.is('skip'))} onclick={skip}>
 					{next.skipped ? m.shutters_skip_undo() : skipLabel(next.event, next.at)}

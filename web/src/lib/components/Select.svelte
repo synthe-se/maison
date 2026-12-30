@@ -21,10 +21,10 @@
 </script>
 
 <div class="field">
-	<span class="label" class:sr-only={hideLabel} id="{id}-label">{label}</span>
+	<span class={['label', { 'sr-only': hideLabel }]} id="{id}-label">{label}</span>
 	<Select.Root type="single" {value} items={listed.map((o) => ({ ...o }))} onValueChange={(v) => onchange(v as T)}>
 		<Select.Trigger class="choice-trigger" aria-labelledby="{id}-label {id}-value">
-			<span id="{id}-value" class:muted={!value}>{shown}</span>
+			<span id="{id}-value" class={{ muted: !value }}>{shown}</span>
 			<Icon name="chevron-down" />
 		</Select.Trigger>
 		<Select.Portal>
@@ -32,9 +32,9 @@
 				{#each listed as o (o.value)}
 					<Select.Item class="select-item" value={o.value} label={o.label}>
 						{#snippet children({ selected })}
-							<span class="mark"
-								>{#if selected}<Icon name="check" />{/if}</span
-							>{o.label}
+							<span class="mark">
+								{#if selected}<Icon name="check" />{/if}
+							</span>{o.label}
 						{/snippet}
 					</Select.Item>
 				{/each}

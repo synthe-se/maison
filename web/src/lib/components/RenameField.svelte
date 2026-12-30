@@ -76,7 +76,7 @@
 </script>
 
 <form class="field rename" onsubmit={submit} novalidate>
-	<label for="{id}-name" class:sr-only={hideLabel}>{label}</label>
+	<label for="{id}-name" class={{ 'sr-only': hideLabel }}>{label}</label>
 	<div class="row cluster">
 		<input
 			class="field-grow"

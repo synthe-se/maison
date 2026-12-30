@@ -61,8 +61,10 @@
 								class="btn ghost"
 								aria-label={m.sessions_end_label({ device: deviceName(s) })}
 								{...pending(g.is(s.id))}
-								onclick={() => endOther(s)}>{m.sessions_end()}</button
+								onclick={() => endOther(s)}
 							>
+								{m.sessions_end()}
+							</button>
 						{/if}
 					{/snippet}
 				</ListRow>
