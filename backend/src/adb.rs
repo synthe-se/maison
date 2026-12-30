@@ -303,6 +303,25 @@ impl AdbKey {
     }
 }
 
+/// What the box is asked on the kept connection.
+#[derive(Clone, Copy)]
+pub enum Ask<'a> {
+    /// A shell command.
+    Shell(&'a str),
+    /// A key pressed, by its name (`KEYCODE_HOME`).
+    Key(&'static str),
+}
+
+/// Whether the box's banner (`device::ro.product.name=…;features=shell_v2,abb_exec`) lists
+/// `feature`.
+fn offers(banner: &[u8], feature: &str) -> bool {
+    String::from_utf8_lossy(banner)
+        .trim_end_matches('\0')
+        .split(';')
+        .filter_map(|field| field.rsplit_once("features=").map(|(_, list)| list))
+        .any(|list| list.split(',').any(|one| one == feature))
+}
+
 /// One authenticated connection to `adbd`. Streams are opened one at a time,
 /// which is all this module needs and keeps the multiplexing trivial.
 pub struct AdbDevice {
@@ -310,6 +329,8 @@ pub struct AdbDevice {
     next_local_id: u32,
     /// Id of the stream currently open; streams are used one at a time.
     local_id: u32,
+    /// Whether it takes `abb_exec` (Android 11 on), as its banner says.
+    abb: bool,
 }
 
 impl AdbDevice {
@@ -322,6 +343,7 @@ impl AdbDevice {
             stream,
             next_local_id: 1,
             local_id: 0,
+            abb: false,
         };
         device.handshake(key).await?;
         Ok(device)
@@ -357,7 +379,10 @@ impl AdbDevice {
                 "ADB handshake message"
             );
             match message.command {
-                A_CNXN => return Ok(()),
+                A_CNXN => {
+                    self.abb = offers(&message.payload, "abb_exec");
+                    return Ok(());
+                }
                 A_AUTH if message.arg0 == AUTH_TOKEN => {
                     if !signed {
                         let signature = key.sign(message.payload).await?;
@@ -447,7 +472,40 @@ impl AdbDevice {
     }
 
     async fn shell_capped(&mut self, command: &str, max: usize) -> Result<String, AppError> {
-        let remote_id = self.open(&format!("shell:{command}")).await?;
+        self.output_of(&format!("shell:{command}"), max).await
+    }
+
+    /// Presses a key by its name. Over `abb_exec` when the box has it: adbd's own bridge to
+    /// Android's services, so no shell nor process is started for a press (~11 ms where
+    /// `input` takes ~110). It prints nothing when it went; anything it says is a refusal, and
+    /// the shell's `input` is asked instead.
+    async fn press(&mut self, key: &str) -> Result<String, AppError> {
+        if self.abb {
+            let destination = format!("abb_exec:input\0keyevent\0{key}");
+            let said = self.output_of(&destination, MAX_SHELL_OUTPUT).await?;
+            if said.trim().is_empty() {
+                return Ok(said);
+            }
+            tracing::warn!(
+                said = said.trim(),
+                "abb took no key: over the shell from now on"
+            );
+            self.abb = false;
+        }
+        self.shell(&format!("input keyevent {key}")).await
+    }
+
+    /// One request, and what the box printed.
+    pub async fn ask(&mut self, ask: Ask<'_>) -> Result<String, AppError> {
+        match ask {
+            Ask::Shell(command) => self.shell(command).await,
+            Ask::Key(name) => self.press(name).await,
+        }
+    }
+
+    /// Everything a service opened at `destination` writes, to its end.
+    async fn output_of(&mut self, destination: &str, max: usize) -> Result<String, AppError> {
+        let remote_id = self.open(destination).await?;
         let mut output = Vec::new();
         while let Some(payload) = self.next_payload(max - output.len()).await? {
             output.extend_from_slice(&payload);
@@ -585,6 +643,15 @@ pub(crate) mod fake {
         shells: usize,
         output: fn(&str) -> Vec<Vec<u8>>,
     ) -> (String, Arc<AtomicUsize>) {
+        serve_as(b"device::\0", shells, output).await
+    }
+
+    /// The same, introducing itself by `banner`.
+    pub(crate) async fn serve_as(
+        banner: &'static [u8],
+        shells: usize,
+        output: fn(&str) -> Vec<Vec<u8>>,
+    ) -> (String, Arc<AtomicUsize>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind");
@@ -595,7 +662,7 @@ pub(crate) mod fake {
             while let Ok((mut stream, _)) = listener.accept().await {
                 counted.fetch_add(1, Ordering::SeqCst);
                 tokio::spawn(async move {
-                    let _ = session(&mut stream, shells, output).await;
+                    let _ = session(&mut stream, banner, shells, output).await;
                 });
             }
         });
@@ -604,13 +671,14 @@ pub(crate) mod fake {
 
     async fn session(
         stream: &mut TcpStream,
+        banner: &[u8],
         shells: usize,
         output: fn(&str) -> Vec<Vec<u8>>,
     ) -> Result<(), AppError> {
         read_message(stream).await?;
         write_message(
             stream,
-            Message::new(A_CNXN, A_VERSION, MAX_PAYLOAD, b"device::\0".to_vec()),
+            Message::new(A_CNXN, A_VERSION, MAX_PAYLOAD, banner.to_vec()),
         )
         .await?;
         for remote in 100..100 + shells as u32 {
@@ -696,6 +764,54 @@ mod tests {
             "device_unreachable: Device unreachable",
             "the detail in the log"
         );
+    }
+
+    #[test]
+    fn the_banner_says_what_the_box_takes() {
+        let banner =
+            b"device::ro.product.name=x;ro.product.model=y;features=shell_v2,abb,abb_exec\0";
+        assert!(offers(banner, "abb_exec"));
+        assert!(!offers(b"device::features=shell_v2,abb\0", "abb_exec"));
+        assert!(!offers(b"device::\0", "abb_exec"));
+    }
+
+    const WITH_ABB: &[u8] = b"device::features=shell_v2,abb_exec\0";
+
+    /// A key goes over abb when the box has it, over the shell when it has not or abb refuses
+    /// (then for good on that connection). The fake speaks up on what it was not to be asked.
+    #[tokio::test]
+    async fn a_key_goes_by_the_shortest_way_the_box_takes() {
+        fn abb_only(asked: &str) -> Vec<Vec<u8>> {
+            assert_eq!(asked, "abb_exec:input\0keyevent\0KEYCODE_HOME");
+            vec![]
+        }
+        fn shell_only(asked: &str) -> Vec<Vec<u8>> {
+            assert_eq!(asked, "input keyevent KEYCODE_HOME");
+            vec![]
+        }
+        fn abb_refuses(asked: &str) -> Vec<Vec<u8>> {
+            if asked.starts_with("abb_exec:") {
+                vec![b"Can't find service: input\n".to_vec()]
+            } else {
+                shell_only(asked)
+            }
+        }
+        type Said = fn(&str) -> Vec<Vec<u8>>;
+        let cases: [(&'static [u8], usize, Said); 3] = [
+            (WITH_ABB, 2, abb_only),
+            (b"device::\0", 2, shell_only),
+            (WITH_ABB, 3, abb_refuses),
+        ];
+        for (banner, streams, said) in cases {
+            let (address, connections) = fake::serve_as(banner, streams, said).await;
+            let mut device = AdbDevice::connect(&address, &test_key())
+                .await
+                .expect("connect");
+            for _ in 0..2 {
+                device.press("KEYCODE_HOME").await.expect("pressed");
+            }
+            assert_eq!(connections.load(std::sync::atomic::Ordering::SeqCst), 1);
+        }
     }
 
     #[test]

@@ -24,7 +24,10 @@
 use crate::error::OrRefused;
 use std::{
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -35,8 +38,8 @@ use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore, watch};
 
 use crate::{
     AppState,
-    adb::{self, AdbDevice, AdbKey},
-    atvremote::{Identity, Pairing, Session},
+    adb::{self, AdbDevice, AdbKey, Ask},
+    atvremote::{self, Identity, Pairing, Session},
     error::{AppError, Refusal},
     json_config::{Checked, JsonConfig},
     net::{self, device_host},
@@ -62,7 +65,6 @@ pub use maison_api::androidtv::AndroidKey;
 /// A key's spellings.
 trait Codes {
     fn codes(self) -> (&'static str, i64);
-    fn adb_command(self) -> String;
 }
 
 impl Codes for AndroidKey {
@@ -97,11 +99,6 @@ impl Codes for AndroidKey {
             Self::Sleep => ("KEYCODE_SLEEP", 223),
             Self::Wakeup => ("KEYCODE_WAKEUP", 224),
         }
-    }
-
-    /// The ADB command that presses it.
-    fn adb_command(self) -> String {
-        format!("input keyevent {}", self.codes().0)
     }
 }
 
@@ -167,6 +164,9 @@ pub struct AndroidTvStatus {
     /// True once a Remote v2 session is available, which is what makes keys
     /// fast. Unpaired is a normal state, not a fault: ADB still works.
     pub paired: bool,
+    /// Whether the box has Remote v2 to pair with. An Android without Google's TV services has
+    /// none (its port refuses): its keys go over ADB, and pairing is not offered.
+    pub pairable: bool,
 }
 
 #[derive(Clone)]
@@ -179,14 +179,16 @@ pub struct AndroidTvManager {
     /// Reused across calls; also serializes them, which suits a remote
     /// control and keeps a single ADB stream open at a time.
     device: Arc<Mutex<Option<AdbDevice>>>,
-    /// Remote v2 session, preferred for keys and app launches: ~20 ms against
-    /// ADB's ~150 ms, nearly all of which is `input` booting a JVM per press.
+    /// Remote v2 session, preferred for keys and app launches: ~20 ms against ADB's ~11 ms
+    /// (`abb_exec`) or, on an older Android, ~150 ms (a process per press).
     remote: Arc<Mutex<Option<Session>>>,
     /// A pairing in flight. It spans two HTTP requests — the TV shows a code
     /// between them — so the open TLS session has to be held here.
     pending_pairing: Arc<Mutex<Option<Pairing>>>,
     /// When a Remote v2 connect last failed (see `REMOTE_RETRY_AFTER`).
     remote_failed_at: Arc<std::sync::Mutex<Option<Instant>>>,
+    /// The box refused Remote v2's port, last time it was tried.
+    remote_missing: Arc<AtomicBool>,
     /// One APK install at a time: each holds an upload and an ADB transfer.
     installing: Arc<Semaphore>,
     /// Whether the box is awake, as its Remote v2 session says it (`None`: no session, or
@@ -212,6 +214,7 @@ impl AndroidTvManager {
             remote: Arc::new(Mutex::new(None)),
             pending_pairing: Arc::new(Mutex::new(None)),
             remote_failed_at: Arc::default(),
+            remote_missing: Arc::default(),
             installing: Arc::new(Semaphore::new(1)),
             power: Arc::new(watch::Sender::new(None)),
             model: Arc::default(),
@@ -237,6 +240,7 @@ impl AndroidTvManager {
         *crate::util::lock(&self.model) = None;
         self.power.send_replace(None);
         self.set_remote_failed(None);
+        self.remote_missing.store(false, Ordering::Relaxed);
         Ok(config)
     }
 
@@ -294,19 +298,28 @@ impl AndroidTvManager {
 
     /// Runs a shell command on the kept connection, reconnecting once if it died.
     pub(crate) async fn shell(&self, command: &str) -> Result<String, AppError> {
+        self.ask(Ask::Shell(command)).await
+    }
+
+    /// `ask` on the kept connection, reconnecting once if it died.
+    async fn ask(&self, ask: Ask<'_>) -> Result<String, AppError> {
         let address = self.address().await?;
         let key = self.signing_key().await?;
         let mut slot = self.device.lock().await;
-        shell_on(&mut slot, &address, &key, command).await
+        ask_on(&mut slot, &address, &key, ask).await
     }
 
     /// Over Remote v2 when the box is paired, else (or when the session fails) the same
     /// thing over ADB. The fallback matters: Remote v2 is unavailable until someone has
     /// paired the host, and ADB keeps working meanwhile — a slower remote beats no remote.
-    async fn remote_or_adb<F, Fut>(&self, remote: F, adb_command: &str) -> Result<(), AppError>
+    async fn remote_or_adb<F, Fut>(
+        &self,
+        remote: F,
+        adb: impl Future<Output = Result<(), AppError>>,
+    ) -> Result<(), AppError>
     where
         F: FnOnce(Session) -> Fut,
-        Fut: std::future::Future<Output = Result<(), AppError>>,
+        Fut: Future<Output = Result<(), AppError>>,
     {
         if let Some(session) = self.remote_session().await {
             match remote(session).await {
@@ -317,16 +330,15 @@ impl AndroidTvManager {
                 }
             }
         }
-        self.shell(adb_command).await.map(|_| ())
+        adb.await
     }
 
     /// Sends a key, over Remote v2 when the box is paired.
     pub async fn send_key(&self, key: AndroidKey) -> Result<(), AppError> {
-        let (_, number) = key.codes();
-        self.remote_or_adb(
-            |session| async move { session.key(number).await },
-            &key.adb_command(),
-        )
+        let (name, number) = key.codes();
+        self.remote_or_adb(|session| async move { session.key(number).await }, async {
+            self.ask(Ask::Key(name)).await.map(|_| ())
+        })
         .await
     }
 
@@ -345,6 +357,14 @@ impl AndroidTvManager {
             return None;
         }
         let host = self.host().await.ok()?;
+        if let Some(listening) = atvremote::listening(&host).await {
+            self.remote_missing.store(!listening, Ordering::Relaxed);
+            if !listening {
+                tracing::debug!("the box has no Remote v2: keys go over ADB");
+                self.set_remote_failed(Some(Instant::now()));
+                return None;
+            }
+        }
         let mut identity = match self.identity().await {
             Ok(identity) => identity,
             Err(error) => {
@@ -423,6 +443,7 @@ impl AndroidTvManager {
             current_app: None,
             model: None,
             paired: false,
+            pairable: false,
         };
         if !configured {
             return unknown;
@@ -432,6 +453,10 @@ impl AndroidTvManager {
         // cache is empty after every restart and right after pairing. Opening it here also
         // keeps the session warm, so the first key press is already fast.
         let paired = self.remote_session().await.is_some();
+        let unknown = AndroidTvStatus {
+            pairable: !self.remote_missing.load(Ordering::Relaxed),
+            ..unknown
+        };
         let said = *self.power.borrow();
         let model = crate::util::lock(&self.model).clone();
         if said == Some(false) {
@@ -449,9 +474,9 @@ impl AndroidTvManager {
             asked.push("getprop ro.product.model");
         }
         if said.is_none() {
-            asked.push("dumpsys power | grep -m1 mWakefulness=");
+            asked.push(ASK_WAKEFULNESS);
         }
-        asked.push("dumpsys activity activities | grep -m1 ResumedActivity");
+        asked.push(ASK_RESUMED);
         match self.shell(&asked.join("; ")).await {
             Ok(output) => {
                 let model = model.or_else(|| {
@@ -463,10 +488,11 @@ impl AndroidTvManager {
                 AndroidTvStatus {
                     configured: true,
                     reachable: true,
-                    awake: said.unwrap_or_else(|| output.contains("mWakefulness=Awake")),
+                    awake: said.unwrap_or_else(|| parse_awake(&output)),
                     current_app: parse_resumed_package(&output),
                     model,
                     paired,
+                    ..unknown
                 }
             }
             Err(error) => {
@@ -486,7 +512,13 @@ impl AndroidTvManager {
         validate_package(package)?;
         self.remote_or_adb(
             |session| async move { session.launch(package).await },
-            &format!("monkey -p {package} -c android.intent.category.LAUNCHER 1"),
+            async {
+                self.shell(&format!(
+                    "monkey -p {package} -c android.intent.category.LAUNCHER 1"
+                ))
+                .await
+                .map(|_| ())
+            },
         )
         .await
     }
@@ -614,16 +646,16 @@ impl AndroidTvManager {
     }
 }
 
-/// Runs `command` on the kept connection, dialling again once if it went stale (the box
+/// Asks `ask` of the kept connection, dialling again once if it went stale (the box
 /// slept, or adbd restarted): the common case, not a fault.
-async fn shell_on(
+async fn ask_on(
     slot: &mut Option<AdbDevice>,
     address: &str,
     key: &AdbKey,
-    command: &str,
+    ask: Ask<'_>,
 ) -> Result<String, AppError> {
     if let Some(device) = slot.as_mut() {
-        match device.shell(command).await {
+        match device.ask(ask).await {
             Ok(output) => return Ok(output),
             Err(error) => {
                 tracing::debug!(%error, "ADB connection went stale, reconnecting");
@@ -632,7 +664,7 @@ async fn shell_on(
         }
     }
     let mut device = AdbDevice::connect(address, key).await?;
-    let output = device.shell(command).await?;
+    let output = device.ask(ask).await?;
     *slot = Some(device);
     Ok(output)
 }
@@ -679,6 +711,20 @@ pub(crate) fn validate_package(package: &str) -> Result<(), AppError> {
     }
 }
 
+/// What `dumpsys` is asked. Never `grep -m1` nor `head`: they close the pipe on the first line,
+/// and `dumpsys`, still writing, logs a « Broken pipe » with its stack on the box at each read.
+/// `grep` reads to the end; the parsers below keep the first line.
+const ASK_WAKEFULNESS: &str = "dumpsys power | grep mWakefulness=";
+const ASK_RESUMED: &str = "dumpsys activity activities | grep ResumedActivity";
+
+/// Whether the first `mWakefulness=` line says the box is awake.
+fn parse_awake(output: &str) -> bool {
+    output
+        .lines()
+        .find(|line| line.contains("mWakefulness="))
+        .is_some_and(|line| line.contains("mWakefulness=Awake"))
+}
+
 /// Pulls the package out of a `ResumedActivity` dump line, which looks like
 /// `ResumedActivity: ActivityRecord{… u0 org.smarttube.beta/….PlaybackActivity t32}`.
 fn parse_resumed_package(output: &str) -> Option<String> {
@@ -713,10 +759,6 @@ mod tests {
         for (key, name, code) in pairs {
             assert_eq!(key.codes(), (name, code), "{key:?}");
         }
-        assert_eq!(
-            AndroidKey::Ok.adb_command(),
-            "input keyevent KEYCODE_DPAD_CENTER"
-        );
     }
 
     /// The wire names the API takes map onto the table: every key has both spellings,
@@ -778,14 +820,14 @@ mod tests {
         let key = AdbKey::new(adb::generate_key().expect("key"));
         let mut slot = None;
         assert_eq!(
-            shell_on(&mut slot, &address, &key, "first")
+            ask_on(&mut slot, &address, &key, Ask::Shell("first"))
                 .await
                 .expect("first"),
             "ran first"
         );
         // the fake hangs up after one command: the kept connection is now stale
         assert_eq!(
-            shell_on(&mut slot, &address, &key, "second")
+            ask_on(&mut slot, &address, &key, Ask::Shell("second"))
                 .await
                 .expect("second"),
             "ran second"
@@ -794,7 +836,7 @@ mod tests {
 
         let mut nowhere = None;
         assert!(
-            shell_on(&mut nowhere, "127.0.0.1:1", &key, "x")
+            ask_on(&mut nowhere, "127.0.0.1:1", &key, Ask::Shell("x"))
                 .await
                 .is_err()
         );
@@ -829,6 +871,23 @@ mod tests {
             parse_resumed_package(dump).as_deref(),
             Some("org.smarttube.beta")
         );
+    }
+
+    #[test]
+    fn the_first_line_of_each_dump_counts() {
+        let dump = "mWakefulness=Asleep\n  mWakefulness=Awake\n  topResumedActivity=ActivityRecord{1 u0 a.first/.Main t1}\n  ResumedActivity: ActivityRecord{2 u0 b.second/.Main t2}";
+        assert!(!parse_awake(dump));
+        assert_eq!(parse_resumed_package(dump).as_deref(), Some("a.first"));
+        assert!(parse_awake("LEAP-S1\n  mWakefulness=Awake"));
+        assert!(!parse_awake("LEAP-S1"));
+    }
+
+    /// A reader that stops early breaks `dumpsys`'s pipe, and the box logs it each time.
+    #[test]
+    fn dumpsys_is_read_to_its_end() {
+        for ask in [ASK_WAKEFULNESS, ASK_RESUMED] {
+            assert!(!ask.contains("-m") && !ask.contains("head"), "{ask}");
+        }
     }
 
     #[test]

@@ -24,7 +24,16 @@ const tvStatus = (over: Partial<TvStatus> = {}): TvStatusResponse => ({
 const boxStatus = (over: Partial<AndroidTvStatus> = {}): AndroidTvStatusResponse => ({
 	success: true,
 	config: { host: '192.168.1.30' },
-	status: { configured: true, reachable: true, awake: true, currentApp: 'org.smarttube.beta', model: 'LEAP-S1', paired: true, ...over }
+	status: {
+		configured: true,
+		reachable: true,
+		awake: true,
+		currentApp: 'org.smarttube.beta',
+		model: 'LEAP-S1',
+		paired: true,
+		pairable: true,
+		...over
+	}
 });
 /** A keyboard activation of a key (a click with no pointer: sends once). */
 const activate = (name: string) =>

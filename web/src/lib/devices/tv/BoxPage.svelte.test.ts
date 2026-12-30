@@ -18,7 +18,16 @@ function boxStatus(over: Partial<AndroidTvStatus> = {}, config: AndroidTvConfig 
 	return {
 		success: true,
 		config,
-		status: { configured: true, reachable: true, awake: true, currentApp: 'org.smarttube.beta', model: 'LEAP-S1', paired: false, ...over }
+		status: {
+			configured: true,
+			reachable: true,
+			awake: true,
+			currentApp: 'org.smarttube.beta',
+			model: 'LEAP-S1',
+			paired: false,
+			pairable: true,
+			...over
+		}
 	};
 }
 
@@ -198,6 +207,14 @@ describe('BoxPage', () => {
 		await settings.click();
 		await expect.element(settings).toHaveAttribute('aria-expanded', 'true');
 		await expect.element(page.getByText(m.android_tv_paired_hint())).toBeVisible();
+		await expect.element(page.getByRole('button', { name: m.android_tv_pair() })).not.toBeInTheDocument();
+	});
+
+	it('a box without Remote v2: no pairing to try, the settings say why', async () => {
+		serve(boxStatus({ pairable: false }));
+		await render(BoxPage);
+		await page.getByRole('button', { name: m.common_settings_of({ name: TITLE() }) }).click();
+		await expect.element(page.getByText(m.android_tv_unpairable_hint())).toBeVisible();
 		await expect.element(page.getByRole('button', { name: m.android_tv_pair() })).not.toBeInTheDocument();
 	});
 

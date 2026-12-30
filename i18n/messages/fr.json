@@ -101,6 +101,7 @@
 	"android_tv_pairing": "Pairage…",
 	"android_tv_saved": "Configuration Android TV enregistrée",
 	"android_tv_title": "Android TV",
+	"android_tv_unpairable_hint": "Cette box n’a pas le service de télécommande de Google : rien à pairer, les touches passent par ADB.",
 	"android_tv_upload_sent": "{percent} envoyés",
 	"android_tv_uploading": "Envoi de {name}…",
 	"auth_logout": "Déconnexion",

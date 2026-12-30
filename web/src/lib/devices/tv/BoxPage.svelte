@@ -2,7 +2,7 @@
 	// The box's page (/androidtv): wake/sleep, the app shortcuts, a pad, media and volume keys,
 	// and under its gear its settings (an admin's; open while it is not configured): its
 	// address, the Remote v2 pairing (BoxPairing) and APK sideloading (ApkInstall). Keys go
-	// over Remote v2 once paired (~8 ms), over ADB until then (~150 ms). Out of reach, the keys
+	// over Remote v2 once paired (~8 ms), over ADB until then or on a box without it. Out of reach, the keys
 	// stay, not operable, the tile's state line saying why. The dashboard tile keeps wake/sleep
 	// and the app chips only.
 	import { m } from '#lib/paraglide/messages.js';
@@ -60,8 +60,10 @@
 		<p class="hint">{m.android_tv_first_run_hint()}</p>
 		{#if status?.paired}
 			<p class="hint">{m.android_tv_paired_hint()}</p>
-		{:else if b.configured}
+		{:else if b.configured && status?.pairable}
 			<BoxPairing onpaired={closeSettings} />
+		{:else if status?.reachable}
+			<p class="hint">{m.android_tv_unpairable_hint()}</p>
 		{/if}
 		{#if b.configured}
 			<ApkInstall oninstalled={reread} />

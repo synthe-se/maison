@@ -102,7 +102,7 @@ export async function showcase(page: Page) {
 		'/api/androidtv': {
 			success: true,
 			config: { host: '192.168.1.30' },
-			status: { configured: true, reachable: true, awake: false, model: 'LEAP-S1', paired: true }
+			status: { configured: true, reachable: true, awake: false, model: 'LEAP-S1', paired: true, pairable: true }
 		}
 	};
 	await page.route('**/api/**', (route) => {

@@ -130,6 +130,8 @@ export interface AndroidTvStatus {
 	model?: string;
 	/** True once paired over Remote v2, which is what makes keys fast. */
 	paired: boolean;
+	/** Whether the box has Remote v2 to pair with (an Android without Google's services has none). */
+	pairable: boolean;
 }
 
 export interface AndroidTvStatusResponse {

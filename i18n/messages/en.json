@@ -101,6 +101,7 @@
 	"android_tv_pairing": "Pairing…",
 	"android_tv_saved": "Android TV configuration saved",
 	"android_tv_title": "Android TV",
+	"android_tv_unpairable_hint": "This box does not have Google’s remote service: nothing to pair, the keys go over ADB.",
 	"android_tv_upload_sent": "{percent} sent",
 	"android_tv_uploading": "Uploading {name}…",
 	"auth_logout": "Log out",

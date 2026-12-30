@@ -14,6 +14,7 @@ const box = (over: Partial<AndroidTvStatus> = {}): AndroidTvStatus => ({
 	reachable: true,
 	awake: true,
 	paired: true,
+	pairable: true,
 	...over
 });
 

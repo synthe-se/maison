@@ -49,6 +49,6 @@ export const sourceRoutes = (s: Sources = actionSources()) => ({
 	'/androidtv': {
 		success: true,
 		config: { host: '192.168.1.30', favoriteApps: s.apps },
-		status: { configured: true, reachable: true, awake: false, paired: true }
+		status: { configured: true, reachable: true, awake: false, paired: true, pairable: true }
 	}
 });

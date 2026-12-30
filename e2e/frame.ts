@@ -77,7 +77,7 @@ const tv: TvStatusResponse = {
 const box: AndroidTvStatusResponse = {
 	success: true,
 	config: { host: '192.0.2.40' },
-	status: { configured: true, reachable: true, awake: true, model: 'LEAP-S1', paired: true }
+	status: { configured: true, reachable: true, awake: true, model: 'LEAP-S1', paired: true, pairable: true }
 };
 const climate: BroadlinkClimateStateResponse = {
 	success: true,
